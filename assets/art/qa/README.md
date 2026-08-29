@@ -15,3 +15,21 @@ O teste de cena é uma composição externa e não representa integração na Go
 3. Conferir a cena em 768×512: chapéu, postura, rifle e armadura precisam ser distinguíveis sobre chão e estrada.
 4. Na futura branch de integração, testar câmera normal, tecla `M`, caminhada e sobreposição com props.
 5. O zoom 1,45× atual produz pixels de larguras diferentes. A correção pixel-perfect pertence a uma branch de desenvolvimento, não a esta branch de arte.
+
+## QA do atlas animado — V.0.1.7
+
+- `personagens_se_idle4_walk6_64px_16c_zoom4.png`: atlas completo ampliado 4× por nearest-neighbor.
+- `personagens_se_idle4_4fps.gif`: Cangaceiro e Capanga lado a lado, repetindo as quatro poses paradas a 4 FPS.
+- `personagens_se_walk6_10fps.gif`: os dois personagens repetindo as seis poses de caminhada a 10 FPS.
+
+Os GIFs usam fundo marrom apenas para inspeção e não são assets da engine. A validação automática
+do PNG final confirmou 640×128, 20 quadros preenchidos, 14 valores RGBA, alpha somente 0/255,
+altura visual de 46–49 px, base em `y=60`, quatro poses paradas distintas e seis poses de caminhada
+distintas para cada personagem.
+
+Critérios visuais desta primeira animação:
+
+1. O Cangaceiro mantém chapéu, postura Sudeste e rifle junto ao corpo durante todo o ciclo.
+2. O Capanga mantém silhueta mais larga e combate desarmado.
+3. A alternância de pernas usa a mesma fase nos dois personagens, com balanço de tronco próprio.
+4. Nenhum quadro introduz suavização, transparência parcial ou cor externa à Sertão 16.
