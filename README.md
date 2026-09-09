@@ -3,7 +3,7 @@
 Protótipo de **Pindorama Fantástica**, um RPG em Godot 4 com exploração e
 combate comum em tempo real, além de batalhas táticas reservadas aos chefes.
 
-**Versão atual publicada:** `V.0.3.7` (main, tag e GitHub Pages).
+**Versão atual local preparada:** `V.0.3.8` (commit e tag locais; publicação pendente).
 
 O escopo aprovado está em [`GDD_MVP.md`](GDD_MVP.md).
 

@@ -118,6 +118,7 @@ func _run() -> void:
 		dungeon.queue_free()
 		_finish(game_state)
 		return
+	_test_realtime_hud_contract(dungeon, "masmorra")
 	var dungeon_script_constants: Dictionary = dungeon.get_script().get_script_constant_map()
 	_expect(
 		int(dungeon_script_constants.get("CHARACTER_ATLAS_COLUMNS", 0)) == 10
@@ -219,6 +220,7 @@ func _run() -> void:
 	root.add_child(returned_exploration)
 	returned_exploration.set_physics_process(false)
 	await process_frame
+	_test_realtime_hud_contract(returned_exploration, "retorno à exploração")
 
 	var returned_player := returned_exploration.get_node("PlayerAnchor") as Node2D
 	_expect(bool(returned_exploration.get("scene_transitioning")), "O fade de retorno deve bloquear comandos.")
@@ -267,6 +269,24 @@ func _run() -> void:
 	_test_fatal_projectile_clears_remaining(reentered_dungeon)
 	reentered_dungeon.queue_free()
 	_finish(game_state)
+
+
+func _test_realtime_hud_contract(scene: Node, context: String) -> void:
+	var hud := scene.get_node_or_null("Interface/RealtimeHUD") as Control
+	_expect(hud != null, "O HUD deve existir na %s." % context)
+	if hud == null:
+		return
+	hud.size = Vector2(768.0, 512.0)
+	_expect(hud.mouse_filter == Control.MOUSE_FILTER_IGNORE, "O HUD não deve capturar mouse na %s." % context)
+	_expect(hud.focus_mode == Control.FOCUS_NONE, "O HUD não deve receber foco na %s." % context)
+	_expect(hud.get_child_count() == 0, "O HUD v5 não deve criar filhos interativos na %s." % context)
+	var constants: Dictionary = hud.get_script().get_script_constant_map()
+	_expect(constants.get("MEDALLION_PLACEHOLDER", "") == "—", "O medalhão deve ficar estático na %s." % context)
+	_expect(int(constants.get("PLACEHOLDER_SLOT_COUNT", 0)) == 6, "Os seis slots devem permanecer estáticos na %s." % context)
+	_expect(constants.get("MINIMAP_SIZE", Vector2.ZERO) == Vector2(120.0, 120.0), "O minimapa deve permanecer estático na %s." % context)
+	_expect(hud.call("_main_panel_rect") == Rect2(104.0, 384.0, 520.0, 120.0), "A faixa inferior deve manter 520x120 px na %s." % context)
+	hud.call("set_hud_state", 41, 100, 100, 100, "PEIXEIRA", 1, 5, 5, 2, false, false, false, 0.0, 1.5)
+	_expect(int(hud.get("player_hp")) == 41 and str(hud.get("weapon_name")) == "PEIXEIRA", "O HUD deve manter os dados de combate na %s." % context)
 
 
 func _test_fatal_projectile_clears_remaining(dungeon: Node) -> void:

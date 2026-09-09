@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## V.0.3.8 — 2026-09-09 (preparada localmente)
+
+### Título do commit
+
+`V.0.3.8 — HUD v5 de composição`
+
+### Descrição
+
+- reorganiza a HUD em canvas fixo de 768×512, preservando os dados reais de
+  vida, mana, armas, munição, Lapada, recarga, armaduras e Poção de Vida;
+- adiciona somente elementos visuais inativos: medalhão sem nível, seis slots
+  vazios e minimapa estático, sem novos controles ou estado de gameplay;
+- reforça os contratos da HUD compartilhada nos testes de combate em tempo
+  real e fluxo de masmorra.
+
+**Validação:** `test_realtime_combat.gd` e `test_dungeon_flow.gd` concluíram
+com exit 0 e seus marcadores esperados; a QA independente também aprovou parser,
+import, três testes e capturas nativas 768×512. Os avisos de log/certificado e
+objetos pendentes no ambiente headless não alteraram o exit code.
+
+**Estado:** commit e tag locais preparados; push, PR, merge, publicação e
+backup remoto ainda não foram executados.
+
 ## V.0.3.7 — 2026-09-08 (preparada localmente)
 
 ### Título do commit

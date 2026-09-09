@@ -36,6 +36,7 @@ func _run() -> void:
 		return
 
 	_test_initial_state_and_weapon_switch(exploration)
+	_test_realtime_hud_contract(exploration)
 	_test_reload_rules(exploration)
 	_test_auto_attack_while_moving(exploration)
 	_test_rifle_rules(exploration)
@@ -69,6 +70,27 @@ func _test_initial_state_and_weapon_switch(exploration: Node) -> void:
 	exploration.call("_advance_timers", 0.02)
 	_expect(bool(exploration.call("_toggle_weapon")), "Q deve voltar a funcionar após 0,5 s.")
 	_expect(int(exploration.get("current_weapon")) == WEAPON_RIFLE, "A segunda troca válida deve reequipar o Rifle.")
+
+
+func _test_realtime_hud_contract(exploration: Node) -> void:
+	var hud := exploration.get_node_or_null("Interface/RealtimeHUD") as Control
+	_expect(hud != null, "A exploração deve manter o RealtimeHUD compartilhado.")
+	if hud == null:
+		return
+	hud.size = Vector2(768.0, 512.0)
+	_expect(hud.mouse_filter == Control.MOUSE_FILTER_IGNORE, "O HUD não deve capturar mouse.")
+	_expect(hud.focus_mode == Control.FOCUS_NONE, "O HUD não deve receber foco.")
+	_expect(hud.get_child_count() == 0, "O HUD v5 não deve criar filhos interativos.")
+	var constants: Dictionary = hud.get_script().get_script_constant_map()
+	_expect(constants.get("MEDALLION_PLACEHOLDER", "") == "—", "O medalhão deve permanecer sem nível numérico.")
+	_expect(int(constants.get("PLACEHOLDER_SLOT_COUNT", 0)) == 6, "A grade visual deve conter seis slots vazios.")
+	_expect(constants.get("MINIMAP_SIZE", Vector2.ZERO) == Vector2(120.0, 120.0), "O minimapa estático deve ocupar 120x120 px.")
+	_expect(hud.call("_main_panel_rect") == Rect2(104.0, 384.0, 520.0, 120.0), "A faixa inferior deve respeitar 520x120 px no canvas 768x512.")
+	hud.call("set_hud_state", 73, 110, 100, 100, "RIFLE", 2, 5, 8, 3, true, false, true, 0.5, 1.5)
+	_expect(int(hud.get("player_hp")) == 73 and int(hud.get("player_max_hp")) == 110, "Vida do HUD deve preservar os dados recebidos.")
+	_expect(int(hud.get("rifle_ammo")) == 2 and int(hud.get("rifle_reserve_ammo")) == 8, "Munição do HUD deve preservar pente e reserva.")
+	_expect(int(hud.get("lapada_charges")) == 3 and bool(hud.get("lapada_ready")), "Lapada deve preservar cargas e estado pronto.")
+	_expect(bool(hud.get("reloading")) and is_equal_approx(float(hud.get("reload_remaining")), 0.5), "Recarga deve preservar o tempo restante.")
 
 
 func _test_reload_rules(exploration: Node) -> void:
