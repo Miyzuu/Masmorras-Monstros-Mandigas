@@ -63,6 +63,7 @@ var door_contact_latched := false
 
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const InventoryUIScript = preload("res://scripts/inventory_ui.gd")
+const ShopUIScript = preload("res://scripts/shop_ui.gd")
 const ItemVisualsScript = preload("res://scripts/item_visuals.gd")
 const GodModePanelScript = preload("res://scripts/god_mode_panel.gd")
 
@@ -226,6 +227,7 @@ var combat_popups: Array[Dictionary] = []
 var scene_transitioning := false
 var pause_menu
 var inventory_ui: InventoryUI
+var shop_ui: ShopUI
 var god_mode_panel
 var ground_drops: Array[Dictionary] = []
 
@@ -306,11 +308,24 @@ func _setup_inventory_ui() -> void:
 	inventory_ui.inventory_changed.connect(_on_inventory_action)
 
 
+func _setup_shop_ui() -> void:
+	var shop_layer := CanvasLayer.new()
+	shop_layer.name = "ShopLayer"
+	shop_layer.layer = 220
+	add_child(shop_layer)
+	shop_ui = ShopUIScript.new()
+	shop_ui.name = "ShopUI"
+	shop_layer.add_child(shop_ui)
+	shop_ui.configure(Callable(self, "_can_open_shop"), Callable(realtime_hud, "get_gold_button_rect"))
+	shop_ui.shop_changed.connect(_on_shop_action)
+
+
 func _can_open_pause_menu() -> bool:
 	return (
 		not scene_transitioning
 		and not _is_prompt_blocking()
 		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (shop_ui == null or not shop_ui.is_shop_open())
 	)
 
 
@@ -319,11 +334,29 @@ func _can_open_inventory() -> bool:
 		not scene_transitioning
 		and not _is_prompt_blocking()
 		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (shop_ui == null or not shop_ui.is_shop_open())
+	)
+
+
+func _can_open_shop() -> bool:
+	return (
+		not scene_transitioning
+		and not overview_enabled
+		and not _is_prompt_blocking()
+		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (god_mode_panel == null or not god_mode_panel.is_panel_open())
 	)
 
 
 func _on_inventory_action(_message: String) -> void:
 	_retry_ground_drops()
+	SaveManager.save_active_slot()
+	_update_hud()
+	queue_redraw()
+
+
+func _on_shop_action(_message: String) -> void:
 	SaveManager.save_active_slot()
 	_update_hud()
 	queue_redraw()
@@ -335,7 +368,12 @@ func _return_to_title_menu() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_prompt_blocking() or scene_transitioning or (god_mode_panel != null and god_mode_panel.is_panel_open()):
+	if (
+		_is_prompt_blocking()
+		or scene_transitioning
+		or (shop_ui != null and shop_ui.is_shop_open())
+		or (god_mode_panel != null and god_mode_panel.is_panel_open())
+	):
 		return
 
 	_advance_realtime(delta)
@@ -1623,6 +1661,7 @@ func _ready() -> void:
 	dungeon_no_button = $DialogLayer/DungeonPrompt/Dialog/NoButton
 	_setup_pause_menu()
 	_setup_inventory_ui()
+	_setup_shop_ui()
 	_setup_pathfinding()
 	var start_position := _cell_to_world(PLAYER_START)
 	var returned_from_combat: bool = GameState.returning_from_combat

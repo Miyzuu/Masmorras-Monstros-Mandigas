@@ -26,6 +26,7 @@ const MINIMAP_SIZE := Vector2(128.0, 142.0)
 const COMBAT_NOTICE_SIZE := Vector2(330.0, 50.0)
 const COMBAT_NOTICE_DURATION := 2.5
 const NOTICE_LINE_LENGTH := 43
+const GOLD_BUTTON_RECT := Rect2(508.0, 444.0, 108.0, 32.0)
 
 const CHROME_EQUIPMENT_PANEL := Rect2(2.0, 2.0, 58.0, 142.0)
 const CHROME_PORTRAIT_LEVEL_PANEL := Rect2(64.0, 2.0, 108.0, 142.0)
@@ -146,6 +147,10 @@ func show_combat_notice(message: String, duration: float = COMBAT_NOTICE_DURATIO
 	combat_notice = cleaned_message
 	combat_notice_remaining = maxf(0.1, duration)
 	queue_redraw()
+
+
+func get_gold_button_rect() -> Rect2:
+	return Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size)
 
 
 func _draw() -> void:

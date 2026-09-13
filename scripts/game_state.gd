@@ -9,6 +9,7 @@ const DEFAULT_PLAYER_HP := PLAYER_MAX_HP
 const RIFLE_MAGAZINE_CAPACITY := 5
 const DEFAULT_RIFLE_AMMO := RIFLE_MAGAZINE_CAPACITY
 const DEFAULT_RIFLE_RESERVE_AMMO := 10
+const RIFLE_RESERVE_CAPACITY := 20
 const DEFAULT_WEAPON := 0
 const DEFAULT_GOLD_SCORE := 0
 const WEAPON_RIFLE := 0
@@ -29,6 +30,10 @@ const ATTRIBUTE_DAMAGE_BONUS := 5
 const VIGOR_HP_BONUS := 10
 const CRITICAL_CHANCE_BONUS := 0.05
 const MAX_CRITICAL_CHANCE := 0.50
+const SHOP_HEALTH_POTION_BUY_PRICE := 20
+const SHOP_HEALTH_POTION_SELL_PRICE := 10
+const SHOP_AMMO_PACK_PRICE := 10
+const SHOP_AMMO_PACK_SIZE := 5
 
 const ATTRIBUTE_VIGOR := "vigor"
 const ATTRIBUTE_AIM := "pontaria"
@@ -169,7 +174,7 @@ func set_rifle_ammo(new_rifle_ammo: int) -> void:
 
 
 func set_rifle_reserve_ammo(new_rifle_reserve_ammo: int) -> void:
-	rifle_reserve_ammo = maxi(0, new_rifle_reserve_ammo)
+	rifle_reserve_ammo = clampi(new_rifle_reserve_ammo, 0, RIFLE_RESERVE_CAPACITY)
 
 
 func reset_god_mode() -> void:
@@ -217,6 +222,41 @@ func add_gold(amount: int) -> int:
 	var accepted := maxi(0, amount)
 	gold_score += accepted
 	return accepted
+
+
+func shop_buy_health_potion() -> Dictionary:
+	if gold_score < SHOP_HEALTH_POTION_BUY_PRICE:
+		return {"success": false, "reason": "insufficient_gold"}
+	if not can_store_item(ITEM_HEALTH_POTION):
+		return {"success": false, "reason": "inventory_full"}
+	var stored := add_inventory_item(ITEM_HEALTH_POTION, 1)
+	if int(stored.get("accepted", 0)) != 1:
+		return {"success": false, "reason": "inventory_full"}
+	gold_score -= SHOP_HEALTH_POTION_BUY_PRICE
+	return {"success": true, "reason": ""}
+
+
+func shop_sell_health_potion() -> Dictionary:
+	for index in range(inventory.size()):
+		if str(inventory[index].get("item_id", "")) != ITEM_HEALTH_POTION:
+			continue
+		if not remove_inventory_item(index, 1):
+			break
+		add_gold(SHOP_HEALTH_POTION_SELL_PRICE)
+		return {"success": true, "reason": ""}
+	return {"success": false, "reason": "no_potion"}
+
+
+func shop_buy_rifle_ammo_pack() -> Dictionary:
+	if rifle_reserve_ammo >= RIFLE_RESERVE_CAPACITY:
+		return {"success": false, "reason": "reserve_full"}
+	if rifle_reserve_ammo + SHOP_AMMO_PACK_SIZE > RIFLE_RESERVE_CAPACITY:
+		return {"success": false, "reason": "insufficient_space"}
+	if gold_score < SHOP_AMMO_PACK_PRICE:
+		return {"success": false, "reason": "insufficient_gold"}
+	set_rifle_reserve_ammo(rifle_reserve_ammo + SHOP_AMMO_PACK_SIZE)
+	gold_score -= SHOP_AMMO_PACK_PRICE
+	return {"success": true, "reason": ""}
 
 
 func get_item_definition(item_id: String) -> Dictionary:

@@ -35,7 +35,7 @@ const CONTROLS_LEFT := [
 	["M", "alternar visão do mapa"],
 	["Q", "trocar Rifle/Peixeira"],
 	["E", "usar Lapada Seca"],
-	["I", "abrir o inventário"],
+	["I / P", "inventário / loja"],
 ]
 const CONTROLS_RIGHT := [
 	["R", "recarregar o Rifle"],
