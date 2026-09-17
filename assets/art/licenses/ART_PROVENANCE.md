@@ -153,3 +153,30 @@ Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: c
 - SHA-256: `abe7d776ef0b0e025e2dac85984bbe1f8c2bde5e0253246060e268e2289e0b68`.
 - Integração: reprodução única a −4 dB somente quando um processamento de XP produz pelo menos uma subida real de nível.
 - Estado: aprovado auditivamente pelo usuário e integrado na branch local `feature/xp-level`; sem commit, push, PR, merge, backup ou release.
+
+## 11. SFX vigentes no commit 52dce5b — 17/09/2026 — confirmação de hashes
+
+Esta entrada supersede somente os hashes dos seis arquivos abaixo. As seções
+anteriores permanecem como histórico de versões e tratamentos; créditos,
+aprovações e limitações de licença não são alterados por esta confirmação.
+
+- Origem declarada: arquivos locais fornecidos e aprovados pelo usuário para
+  uso no projeto. Não foi apresentada licença pública ou autorização de
+  redistribuição pública; não atribuir CC0, domínio público ou licença open
+  source por inferência.
+- `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são criações próprias do
+  usuário, conforme declaração registrada nas decisões do projeto.
+- Os demais arquivos abaixo são versões aprovadas para uso no projeto; esta
+  entrada não altera a decisão artística nem declara autoria não documentada.
+
+| Arquivo | SHA-256 vigente no checkout |
+|---|---|
+| `bebendo_pocao.wav` | `3fd6badc000cb960dad02c831a9d186f6185fa34405bbf63a0d2acd304b28cd2` |
+| `corpo_caindo_morte.wav` | `17ce5e34723544bbbe0089e36b0024e9149f197bc4cc2feaa65f658bf516834e` |
+| `equipando_armadura.wav` | `a4e6f69397f82d2ccbf2087f21def05bc4364511cf0676b84464c6b6f9c36eb1` |
+| `equipando_rifle.wav` | `da86342dba025c30e856884d933a47bd0ae12ecf8ff7c834b87c38184545ea21` |
+| `peixeira_hit.wav` | `0d7214aee01d10f62bcb8f8a28789a5a57482dcec53be457f752441c4e947df4` |
+| `recarregar.wav` | `2e385c42db3cd56c4562e5f1d13e3012036c97ded5623f8f069820428cad0d3b` |
+
+- Validação: SHA-256 recalculado localmente em 17/09/2026; os seis arquivos
+  estão incluídos no commit local `52dce5b` e não foram publicados.
