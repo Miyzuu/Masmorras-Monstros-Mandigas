@@ -49,6 +49,7 @@ func _run() -> void:
 	_test_shot_obstacles(combat)
 	_test_capanga_action(combat)
 	_test_legacy_nonboss_sfx(combat)
+	_test_boss_indicator(combat, game_state)
 	_test_boss_sfx(combat, game_state)
 	_test_defeat_reset(combat, game_state)
 	_test_victory(combat, game_state)
@@ -277,6 +278,18 @@ func _test_boss_sfx(combat: Node, game_state: Node) -> void:
 	combat.set("boss_mode", false)
 	game_state.call("reset_session")
 	game_state.call("begin_encounter", "capanga_01", Vector2.ZERO)
+	combat.call("_reset_combat", "Retorno aos testes do Capanga.")
+
+
+func _test_boss_indicator(combat: Node, game_state: Node) -> void:
+	_prepare_boss_choice(combat)
+	for grade in range(4):
+		game_state.set("dungeon_grade", grade)
+		_expect(str(combat.call("_boss_display_name")) == "NV. %d — CABRA-CABRIOLA" % (grade + 1), "O cabeçalho da chefe deve derivar NV.1–4 do Grau atual.")
+	combat.set("capanga_hp", 0)
+	_expect(str(combat.call("_boss_display_name")) == "CABRA-CABRIOLA", "O nível da chefe deve sumir quando ela não estiver viva.")
+	game_state.set("dungeon_grade", 0)
+	combat.set("boss_mode", false)
 	combat.call("_reset_combat", "Retorno aos testes do Capanga.")
 
 

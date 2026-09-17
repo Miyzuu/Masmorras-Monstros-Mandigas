@@ -17,6 +17,7 @@ const HEALTH_POTION_VOLUME_DB := -2.0
 const CRITICAL_HIT_VOLUME_DB := -3.0
 const PEIXEIRA_DRAW_VOLUME_DB := -5.0
 const PEIXEIRA_HIT_VOLUME_DB := -1.0
+const LEVEL_UP_VOLUME_DB := -4.0
 const FILE_SFX_PATHS := {
 	"lapada_seca": "res://assets/art/audio/lapada_seca.wav",
 	"rifle_tiro": "res://assets/art/audio/rifle_tiro.wav",
@@ -33,6 +34,7 @@ const FILE_SFX_PATHS := {
 	"morte_jogador_masmorra": "res://assets/art/audio/morte_jogador_masmorra.wav",
 	"moeda_popup": "res://assets/art/audio/moeda_popup.wav",
 	"vitoria_boss_masmorra": "res://assets/art/audio/vitoria_boss_masmorra.wav",
+	"subir_nivel": "res://assets/art/audio/subir_nivel.wav",
 }
 
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -46,6 +48,20 @@ func _ready() -> void:
 	_ensure_audio_buses()
 	_setup_audio_players()
 	_pregenerate_procedural_sfx()
+	call_deferred("_connect_game_state")
+
+
+func _connect_game_state() -> void:
+	if not get_tree().root.has_node("GameState"):
+		return
+	var game_state := get_tree().root.get_node("GameState")
+	var callback := Callable(self, "_on_level_up")
+	if not game_state.is_connected("level_up", callback):
+		game_state.connect("level_up", callback)
+
+
+func _on_level_up(_levels_gained: int, _new_level: int) -> void:
+	play_level_up()
 
 
 func _ensure_audio_buses() -> void:
@@ -199,6 +215,13 @@ func play_coin_popup() -> AudioStreamPlayer:
 
 func play_dungeon_boss_victory() -> AudioStreamPlayer:
 	return play_sfx("vitoria_boss_masmorra")
+
+
+func play_level_up() -> AudioStreamPlayer:
+	for player in _sfx_players:
+		if player.playing and player.stream != null and player.stream.resource_path == FILE_SFX_PATHS["subir_nivel"]:
+			return player
+	return play_sfx("subir_nivel", 1.0, LEVEL_UP_VOLUME_DB)
 
 
 func play_ui_click() -> void:

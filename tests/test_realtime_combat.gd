@@ -467,6 +467,7 @@ func _test_player_defeat_and_regeneration(exploration: Node) -> void:
 
 func _test_capanga_defeat(exploration: Node, game_state: Node) -> void:
 	_reset_state(exploration)
+	game_state.set("experience_total", 40)
 	_set_adjacent_positions(exploration)
 	exploration.set("current_weapon", WEAPON_KNIFE)
 	exploration.set("capanga_hp", 20.0)
@@ -481,6 +482,8 @@ func _test_capanga_defeat(exploration: Node, game_state: Node) -> void:
 	_expect(int(exploration.get("player_hp")) == player_hp_before, "O Capanga morto não deve voltar a atacar.")
 	_expect(is_zero_approx(float(exploration.get("capanga_hp"))), "O Capanga morto não deve regenerar.")
 	_expect(_count_sfx(SFX_COIN) == 1, "Recompensa positiva exibida deve tocar a moeda uma vez.")
+	var hud := exploration.get("realtime_hud") as Control
+	_expect("NÍVEL 2" in str(hud.get("combat_notice")), "O aviso visível da derrota que sobe nível deve preservar o level-up.")
 
 
 func _reset_state(exploration: Node) -> void:

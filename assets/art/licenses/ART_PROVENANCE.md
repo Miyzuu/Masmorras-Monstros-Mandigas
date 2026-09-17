@@ -145,3 +145,11 @@ Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: c
 - Validação técnica direta no checkout: WAV PCM estéreo, 44.100 Hz, 16-bit, 0,632426 s, pico −5,24 dBFS, zero amostras saturadas e SHA-256 `d8bdd56779e67479a25023df17a2bc289f13a43402d23374ad88226c1b4d3830`.
 - Integração: nome, caminho, volume e API `play_peixeira_draw` foram preservados. Os gatilhos existentes continuam limitados à troca válida de Rifle para Peixeira em exploração, masmorra e chefe/arena.
 - Estado de fechamento: revisão aprovada manualmente pelo usuário e incluída na release local V.0.3.9, sem tag, push, PR, merge, publicação ou deploy.
+
+## 10. SFX de subida de nível — 14/09/2026 — integrado localmente
+
+- Arquivo: `assets/art/audio/subir_nivel.wav`.
+- Fonte/crédito declarado: “Level Complete”, Universfield, Pixabay Content License.
+- SHA-256: `abe7d776ef0b0e025e2dac85984bbe1f8c2bde5e0253246060e268e2289e0b68`.
+- Integração: reprodução única a −4 dB somente quando um processamento de XP produz pelo menos uma subida real de nível.
+- Estado: aprovado auditivamente pelo usuário e integrado na branch local `feature/xp-level`; sem commit, push, PR, merge, backup ou release.

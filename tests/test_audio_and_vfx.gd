@@ -60,6 +60,7 @@ func _test_audio_manager() -> void:
 		["play_dungeon_player_death", [], "res://assets/art/audio/morte_jogador_masmorra.wav", 0.0],
 		["play_coin_popup", [], "res://assets/art/audio/moeda_popup.wav", 0.0],
 		["play_dungeon_boss_victory", [], "res://assets/art/audio/vitoria_boss_masmorra.wav", 0.0],
+		["play_level_up", [], "res://assets/art/audio/subir_nivel.wav", -4.0],
 	]
 	for spec in file_specs:
 		var file_player := audio_mgr.callv(str(spec[0]), spec[1]) as AudioStreamPlayer
@@ -69,7 +70,7 @@ func _test_audio_manager() -> void:
 		_expect(file_player.stream.resource_path == spec[2], "%s deve usar o WAV integrado." % spec[0])
 		_expect(is_equal_approx(file_player.volume_db, float(spec[3])), "%s deve usar o volume definido." % spec[0])
 		if spec[0] == "play_reload_complete":
-			_expect(absf(file_player.stream.get_length() - 1.326) < 0.002, "O SFX aprovado de recarga deve durar aproximadamente 1,326 s.")
+			_expect(absf(file_player.stream.get_length() - 1.439) < 0.002, "O SFX aprovado de recarga deve durar aproximadamente 1,439 s.")
 			_expect(file_player.stream.get_length() <= 1.5, "O SFX de recarga deve permanecer dentro dos 1,5 s.")
 		elif spec[0] == "play_peixeira_draw":
 			_expect(absf(file_player.stream.get_length() - 0.632) < 0.002, "O saque revisado da Peixeira deve durar aproximadamente 0,632 s.")
@@ -86,10 +87,47 @@ func _test_audio_manager() -> void:
 			player.stop()
 			player.stream = null
 	await process_frame
+	await _test_level_up_trigger(audio_mgr)
 	await create_timer(0.75).timeout
 	audio_mgr.queue_free()
 	await process_frame
 	await process_frame
+
+
+func _test_level_up_trigger(audio_mgr: Node) -> void:
+	var game_state := root.get_node("GameState")
+	game_state.reset_session()
+	_clear_sfx(audio_mgr)
+	game_state.grant_progression_xp(game_state.XP_SOURCE_EXTERIOR_CAPANGA)
+	_expect(_count_file_sfx(audio_mgr, "res://assets/art/audio/subir_nivel.wav") == 0, "XP sem subir nível deve permanecer silencioso.")
+
+	game_state.import_save_data({"experience_total": 40})
+	game_state.grant_progression_xp(game_state.XP_SOURCE_DUNGEON_BOSS)
+	_expect(_count_file_sfx(audio_mgr, "res://assets/art/audio/subir_nivel.wav") == 1, "Um ganho que cruza vários níveis deve tocar uma única vez.")
+	game_state.dungeon_grade = 1
+	game_state.grant_progression_xp(game_state.XP_SOURCE_DUNGEON_BOSS)
+	_expect(_count_file_sfx(audio_mgr, "res://assets/art/audio/subir_nivel.wav") == 1, "Subidas consecutivas não devem sobrepor o SFX de nível.")
+	_clear_sfx(audio_mgr)
+	game_state.grant_progression_xp(game_state.XP_SOURCE_DUNGEON_BOSS)
+	game_state.import_save_data({"experience_total": 220, "attribute_points_available": 1})
+	game_state.apply_attribute_point(game_state.ATTRIBUTE_VIGOR)
+	_expect(_count_file_sfx(audio_mgr, "res://assets/art/audio/subir_nivel.wav") == 0, "Duplicata, carregamento e atributo devem permanecer silenciosos.")
+	game_state.reset_session()
+
+
+func _count_file_sfx(audio_mgr: Node, path: String) -> int:
+	var count := 0
+	for child in audio_mgr.get_children():
+		if child is AudioStreamPlayer and child.stream != null and child.stream.resource_path == path:
+			count += 1
+	return count
+
+
+func _clear_sfx(audio_mgr: Node) -> void:
+	for child in audio_mgr.get_children():
+		if child is AudioStreamPlayer and child.name.begins_with("SFXPlayer_"):
+			child.stop()
+			child.stream = null
 
 
 func _test_screenshake() -> void:

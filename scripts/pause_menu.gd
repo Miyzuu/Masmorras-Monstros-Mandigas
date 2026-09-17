@@ -1,6 +1,8 @@
 class_name PauseMenu
 extends Control
 
+const SettingsPanelScript = preload("res://scripts/settings_panel.gd")
+
 signal dungeon_exit_requested
 signal main_menu_requested
 signal resumed(paused_duration_usec: int)
@@ -50,6 +52,7 @@ var mouse_position := Vector2(-1000.0, -1000.0)
 var can_open_callback := Callable()
 var tree_was_paused := false
 var paused_at_usec := 0
+var settings_panel: SettingsPanel
 
 
 func _ready() -> void:
@@ -61,6 +64,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_sync_size)
 	visible = false
 	set_process_input(true)
+	settings_panel = SettingsPanelScript.new()
+	settings_panel.name = "SettingsPanel"
+	settings_panel.z_index = 100
+	add_child(settings_panel)
 
 
 func configure(new_dungeon_exit_available: bool, new_can_open_callback: Callable) -> void:
@@ -111,6 +118,8 @@ func _sync_size() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if settings_panel != null and settings_panel.is_panel_open():
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if not menu_open and not _can_open_menu():
 			return
@@ -184,7 +193,7 @@ func _handle_click(click_position: Vector2) -> void:
 	if button_rects["continue"].has_point(click_position):
 		close_menu()
 	elif button_rects["settings"].has_point(click_position):
-		current_screen = MenuScreen.CONTROLS
+		settings_panel.open_panel()
 		_play_ui_sound("click")
 		queue_redraw()
 	elif dungeon_exit_available and button_rects["exit"].has_point(click_position):

@@ -98,6 +98,28 @@ func _run() -> void:
 	_expect(int(exploration.get("player_animation_frame")) == 1, "O Cangaceiro deve avançar seu relógio idle próprio.")
 	_expect(int(exploration.get("capanga_animation_frame")) == 3, "O Capanga deve avançar o mesmo timing sem copiar o quadro do Cangaceiro.")
 	exploration.call("_reset_character_animations_to_idle")
+	_expect(bool(exploration.call("_should_draw_enemy_indicator")), "O Capanga externo vivo e visível deve manter nível, nome e Vida.")
+	var indicator_camera := exploration.get_node("Camera2D") as Camera2D
+	var indicator_camera_position := indicator_camera.position
+	var indicator_window_size := root.size
+	for window_size in [Vector2i(1536, 1024), Vector2i(1920, 1080)]:
+		root.size = window_size
+		for offset in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			player.position = capanga.position + offset * 80.0
+			indicator_camera.position = player.position
+			indicator_camera.force_update_scroll()
+			_expect(bool(exploration.call("_should_draw_enemy_indicator")), "O indicador externo deve permanecer visível com janela ampliada e herói em cada um dos quatro lados.")
+	root.size = indicator_window_size
+	player.position = player_start
+	indicator_camera.position = indicator_camera_position
+	indicator_camera.force_update_scroll()
+	var occupied_indicator_rects: Array[Rect2] = [Rect2(Vector2(20.0, 20.0), Vector2(160.0, 29.0))]
+	var displaced_indicator: Rect2 = exploration.call("_resolve_enemy_indicator_rect", Vector2(100.0, 100.0), -80.0, occupied_indicator_rects)
+	_expect(not displaced_indicator.intersects(occupied_indicator_rects[0]), "Indicadores colididos devem ser preservados sem sobreposição.")
+	_expect(int(displaced_indicator.position.y - 20.0) % 12 == 0, "O deslocamento vertical deve usar passos inteiros de 12 px.")
+	exploration.set("capanga_active", false)
+	_expect(not bool(exploration.call("_should_draw_enemy_indicator")), "O indicador externo deve sumir com a morte do Capanga.")
+	exploration.set("capanga_active", true)
 
 	var target_cell := Vector2i(3, 10)
 	var target_world: Vector2 = exploration.call("_cell_to_world", target_cell)

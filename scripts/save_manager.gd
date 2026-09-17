@@ -14,6 +14,15 @@ const DEFAULT_MUSIC_VOLUME := 1.0
 const DEFAULT_EFFECTS_VOLUME := 1.0
 const DEFAULT_FULLSCREEN := false
 const DEFAULT_VSYNC := true
+const DEFAULT_RESOLUTION_PRESET := "768x512"
+const DEFAULT_INTERFACE_SCALE := 1.0
+const DEFAULT_INTERFACE_ICONS_VISIBLE := true
+const INTERFACE_SCALES := [0.5, 0.75, 0.9, 1.0]
+const RESOLUTION_PRESETS := {
+	"768x512": {"size": Vector2i(768, 512), "fullscreen": false},
+	"1536x1024": {"size": Vector2i(1536, 1024), "fullscreen": false},
+	"1920x1080": {"size": Vector2i(1920, 1080), "fullscreen": true},
+}
 
 var active_slot := 0
 var storage_root := "user://"
@@ -22,6 +31,13 @@ var music_volume := DEFAULT_MUSIC_VOLUME
 var effects_volume := DEFAULT_EFFECTS_VOLUME
 var fullscreen_enabled := DEFAULT_FULLSCREEN
 var vsync_enabled := DEFAULT_VSYNC
+var resolution_preset := DEFAULT_RESOLUTION_PRESET
+var interface_scale := DEFAULT_INTERFACE_SCALE
+var interface_icons_visible := DEFAULT_INTERFACE_ICONS_VISIBLE
+var exploration_zoom := 1.0
+var dungeon_zoom := 1.0
+var tutorial_step := 0
+var tutorial_completed := false
 
 
 func _ready() -> void:
@@ -156,6 +172,7 @@ func set_audio_setting(setting_name: String, value: float) -> void:
 
 
 func set_fullscreen_enabled(enabled: bool) -> void:
+	resolution_preset = "1920x1080" if enabled else DEFAULT_RESOLUTION_PRESET
 	fullscreen_enabled = enabled
 	apply_settings()
 	save_settings()
@@ -167,6 +184,68 @@ func set_vsync_enabled(enabled: bool) -> void:
 	save_settings()
 
 
+func get_settings_snapshot() -> Dictionary:
+	return {
+		"master": master_volume,
+		"music": music_volume,
+		"effects": effects_volume,
+		"resolution": resolution_preset,
+		"fullscreen": fullscreen_enabled,
+		"vsync": vsync_enabled,
+		"interface_scale": interface_scale,
+		"interface_icons_visible": interface_icons_visible,
+		"exploration_zoom": exploration_zoom,
+		"dungeon_zoom": dungeon_zoom,
+		"tutorial_step": tutorial_step,
+		"tutorial_completed": tutorial_completed,
+	}
+
+
+func get_default_settings() -> Dictionary:
+	return {
+		"master": DEFAULT_MASTER_VOLUME,
+		"music": DEFAULT_MUSIC_VOLUME,
+		"effects": DEFAULT_EFFECTS_VOLUME,
+		"resolution": DEFAULT_RESOLUTION_PRESET,
+		"fullscreen": DEFAULT_FULLSCREEN,
+		"vsync": DEFAULT_VSYNC,
+		"interface_scale": DEFAULT_INTERFACE_SCALE,
+		"interface_icons_visible": DEFAULT_INTERFACE_ICONS_VISIBLE,
+		"exploration_zoom": 1.0,
+		"dungeon_zoom": 1.0,
+		"tutorial_step": 0,
+		"tutorial_completed": false,
+	}
+
+
+func apply_settings_snapshot(settings: Dictionary, persist: bool = true) -> void:
+	master_volume = clampf(float(settings.get("master", master_volume)), 0.0, 1.0)
+	music_volume = clampf(float(settings.get("music", music_volume)), 0.0, 1.0)
+	effects_volume = clampf(float(settings.get("effects", effects_volume)), 0.0, 1.0)
+	resolution_preset = _sanitize_resolution(str(settings.get("resolution", resolution_preset)))
+	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
+	vsync_enabled = bool(settings.get("vsync", vsync_enabled))
+	interface_scale = sanitize_interface_scale(float(settings.get("interface_scale", interface_scale)))
+	interface_icons_visible = bool(settings.get("interface_icons_visible", interface_icons_visible))
+	exploration_zoom = clampf(float(settings.get("exploration_zoom", exploration_zoom)), 0.85, 1.25)
+	dungeon_zoom = clampf(float(settings.get("dungeon_zoom", dungeon_zoom)), 1.0, 1.25)
+	tutorial_step = maxi(0, int(settings.get("tutorial_step", tutorial_step)))
+	tutorial_completed = bool(settings.get("tutorial_completed", tutorial_completed))
+	apply_settings()
+	if persist:
+		save_settings()
+
+
+func set_tutorial_progress(step: int, completed: bool = false) -> void:
+	tutorial_step = maxi(0, step)
+	tutorial_completed = completed
+	save_settings()
+
+
+func reset_tutorial() -> void:
+	set_tutorial_progress(0, false)
+
+
 func load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load(_settings_path()) != OK:
@@ -176,6 +255,15 @@ func load_settings() -> void:
 	effects_volume = clampf(float(config.get_value("audio", "effects", DEFAULT_EFFECTS_VOLUME)), 0.0, 1.0)
 	fullscreen_enabled = bool(config.get_value("video", "fullscreen", DEFAULT_FULLSCREEN))
 	vsync_enabled = bool(config.get_value("video", "vsync", DEFAULT_VSYNC))
+	var legacy_resolution := "1920x1080" if fullscreen_enabled else DEFAULT_RESOLUTION_PRESET
+	resolution_preset = _sanitize_resolution(str(config.get_value("video", "resolution", legacy_resolution)))
+	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
+	interface_scale = sanitize_interface_scale(float(config.get_value("interface", "scale", DEFAULT_INTERFACE_SCALE)))
+	interface_icons_visible = bool(config.get_value("interface", "icons_visible", DEFAULT_INTERFACE_ICONS_VISIBLE))
+	exploration_zoom = clampf(float(config.get_value("game", "exploration_zoom", 1.0)), 0.85, 1.25)
+	dungeon_zoom = clampf(float(config.get_value("game", "dungeon_zoom", 1.0)), 1.0, 1.25)
+	tutorial_step = maxi(0, int(config.get_value("game", "tutorial_step", 0)))
+	tutorial_completed = bool(config.get_value("game", "tutorial_completed", false))
 
 
 func save_settings() -> bool:
@@ -187,6 +275,13 @@ func save_settings() -> bool:
 	config.set_value("audio", "effects", effects_volume)
 	config.set_value("video", "fullscreen", fullscreen_enabled)
 	config.set_value("video", "vsync", vsync_enabled)
+	config.set_value("video", "resolution", resolution_preset)
+	config.set_value("interface", "scale", interface_scale)
+	config.set_value("interface", "icons_visible", interface_icons_visible)
+	config.set_value("game", "exploration_zoom", exploration_zoom)
+	config.set_value("game", "dungeon_zoom", dungeon_zoom)
+	config.set_value("game", "tutorial_step", tutorial_step)
+	config.set_value("game", "tutorial_completed", tutorial_completed)
 	return config.save(_settings_path()) == OK
 
 
@@ -198,17 +293,60 @@ func apply_settings() -> void:
 		audio_manager.call("set_sfx_volume", effects_volume)
 
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		_apply_interface_settings()
 		return
+	var video: Dictionary = RESOLUTION_PRESETS[resolution_preset]
 	DisplayServer.window_set_mode(
 		DisplayServer.WINDOW_MODE_FULLSCREEN
-		if fullscreen_enabled
+		if bool(video["fullscreen"])
 		else DisplayServer.WINDOW_MODE_WINDOWED
 	)
+	if not bool(video["fullscreen"]):
+		DisplayServer.window_set_size(video["size"])
 	DisplayServer.window_set_vsync_mode(
 		DisplayServer.VSYNC_ENABLED
 		if vsync_enabled
 		else DisplayServer.VSYNC_DISABLED
 	)
+	_apply_interface_settings()
+
+
+func _apply_interface_settings() -> void:
+	if not is_inside_tree():
+		return
+	get_tree().call_group("interface_scalable", "apply_interface_settings", interface_scale, interface_icons_visible)
+	get_tree().call_group("camera_settings", "apply_camera_settings")
+
+
+func get_camera_zoom(context: String) -> float:
+	match context:
+		CHECKPOINT_EXPLORATION: return exploration_zoom
+		CHECKPOINT_DUNGEON: return dungeon_zoom
+		_: return 1.0
+
+
+func set_camera_zoom(context: String, value: float) -> void:
+	if not is_finite(value):
+		return
+	match context:
+		CHECKPOINT_EXPLORATION: exploration_zoom = clampf(value, 0.85, 1.25)
+		CHECKPOINT_DUNGEON: dungeon_zoom = clampf(value, 1.0, 1.25)
+		_: return
+	save_settings()
+
+
+func _sanitize_resolution(value: String) -> String:
+	return value if RESOLUTION_PRESETS.has(value) else DEFAULT_RESOLUTION_PRESET
+
+
+func sanitize_interface_scale(value: float) -> float:
+	if not is_finite(value):
+		return DEFAULT_INTERFACE_SCALE
+	var closest := float(INTERFACE_SCALES[0])
+	for option in INTERFACE_SCALES:
+		if absf(float(option) - value) < absf(closest - value):
+			closest = float(option)
+	return closest
 
 
 func set_storage_root_for_tests(new_root: String) -> void:

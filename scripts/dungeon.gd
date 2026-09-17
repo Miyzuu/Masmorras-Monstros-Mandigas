@@ -4,6 +4,7 @@ const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const InventoryUIScript = preload("res://scripts/inventory_ui.gd")
 const ItemVisualsScript = preload("res://scripts/item_visuals.gd")
 const GodModePanelScript = preload("res://scripts/god_mode_panel.gd")
+const TutorialOverlayScript = preload("res://scripts/tutorial_overlay.gd")
 
 enum Weapon {
 	RIFLE,
@@ -28,7 +29,11 @@ const HALF_TILE := TILE_SIZE * 0.5
 const PLAYER_SPEED := 140.0
 const PLAYER_COLLISION_STEP := 4.0
 const PLAYER_MAX_HP := 100
-const CLOSE_ZOOM := Vector2(1.45, 1.45)
+const CLOSE_ZOOM := Vector2(1.25, 1.25)
+const MIN_CAMERA_ZOOM := 1.0
+const MAX_CAMERA_ZOOM := 1.25
+const CAMERA_ZOOM_STEP := 0.05
+const CAMERA_ZOOM_TIME := 0.12
 const CAMERA_FOLLOW_SPEED := 8.0
 const CAMERA_TRANSITION_TIME := 0.28
 const FADE_DURATION := 0.5
@@ -262,7 +267,9 @@ var capanga_animation_elapsed := 0.0
 var overview_enabled := false
 var camera_transitioning := false
 var camera_tween: Tween
+var zoom_tween: Tween
 var fade_tween: Tween
+var user_zoom_level := MAX_CAMERA_ZOOM
 
 var player_hp: int:
 	get:
@@ -322,6 +329,7 @@ var exit_request_source := ""
 var pause_menu
 var inventory_ui: InventoryUI
 var god_mode_panel
+var tutorial_overlay: TutorialOverlay
 var ground_drops: Array[Dictionary] = []
 var dungeon_room_id: String:
 	get:
@@ -331,6 +339,7 @@ var dungeon_room_id: String:
 func _ready() -> void:
 	_setup_pause_menu()
 	_setup_inventory_ui()
+	_setup_tutorial()
 	_setup_god_mode_panel()
 	_refresh_room_title()
 	capanga_anchor = Node2D.new()
@@ -340,7 +349,8 @@ func _ready() -> void:
 	_setup_pathfinding()
 	player_anchor.position = _cell_to_world(PLAYER_START)
 	camera.position = player_anchor.position
-	camera.zoom = CLOSE_ZOOM
+	add_to_group("camera_settings")
+	apply_camera_settings()
 	version_label.text = str(ProjectSettings.get_setting("application/config/version", "V.0.0.0"))
 	version_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	version_label.offset_left = -88.0
@@ -388,8 +398,25 @@ func _setup_inventory_ui() -> void:
 	inventory_ui = InventoryUIScript.new()
 	inventory_ui.name = "InventoryUI"
 	inventory_layer.add_child(inventory_ui)
-	inventory_ui.configure(Callable(self, "_can_open_inventory"))
+	inventory_ui.configure(
+		Callable(self, "_can_open_inventory"),
+		false,
+		true,
+		Callable(realtime_hud, "get_level_button_rect")
+	)
 	inventory_ui.inventory_changed.connect(_on_inventory_action)
+	inventory_ui.progression_changed.connect(_on_inventory_action)
+
+
+func _setup_tutorial() -> void:
+	var tutorial_layer := CanvasLayer.new()
+	tutorial_layer.name = "TutorialLayer"
+	tutorial_layer.layer = 180
+	add_child(tutorial_layer)
+	tutorial_overlay = TutorialOverlayScript.new()
+	tutorial_overlay.name = "TutorialOverlay"
+	tutorial_layer.add_child(tutorial_overlay)
+	tutorial_overlay.set_context("dungeon", Callable(self, "_can_zoom_camera"))
 
 
 func _setup_god_mode_panel() -> void:
@@ -591,6 +618,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_change_camera_zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			if stun_remaining > 0.0:
 				_update_combat_status("Atordoado — aguarde 0,7 s.")
@@ -942,7 +973,7 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 			_update_combat_status(empty_message)
 		return false
 
-	player_attack_cooldown = RIFLE_INTERVAL if current_weapon == Weapon.RIFLE else KNIFE_INTERVAL
+	player_attack_cooldown = RIFLE_INTERVAL if current_weapon == Weapon.RIFLE else GameState.get_dungeon_knife_interval(KNIFE_INTERVAL)
 	if current_weapon == Weapon.RIFLE:
 		GameState.consume_rifle_round()
 		_play_audio("shoot")
@@ -979,10 +1010,16 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 	return true
 
 
-func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true) -> void:
+func _damage_capanga(
+	amount: int,
+	critical: bool,
+	play_impact_audio: bool = true,
+	instant_kill: bool = false
+) -> void:
 	if not capanga_active:
 		return
-	capanga_hp = maxf(0.0, capanga_hp - float(amount))
+	var applied_damage := ceili(capanga_hp) if instant_kill else GameState.reduce_enemy_damage(amount)
+	capanga_hp = maxf(0.0, capanga_hp - float(applied_damage))
 	capanga_hit_flash_remaining = HIT_FLASH_DURATION
 	if play_impact_audio:
 		_play_audio("peixeira_hit" if current_weapon == Weapon.KNIFE else "hit")
@@ -991,7 +1028,7 @@ func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true
 	if critical:
 		_trigger_screenshake(0.5)
 	_spawn_popup(
-		str(amount),
+		str(applied_damage),
 		capanga_anchor.position,
 		COLOR_CRITICAL_DAMAGE if critical else COLOR_NORMAL_DAMAGE,
 		22 if critical else 15,
@@ -1002,7 +1039,7 @@ func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true
 		return
 
 	_set_capanga_state(EnemyState.CHASE)
-	var result := "CRÍTICO: %d" % amount if critical else "Dano causado: %d" % amount
+	var result := "CRÍTICO: %d" % applied_damage if critical else "Dano causado: %d" % applied_damage
 	if current_weapon == Weapon.RIFLE:
 		result += " — %d bala(s)." % rifle_ammo
 	_update_combat_status(result)
@@ -1018,11 +1055,14 @@ func _defeat_capanga() -> void:
 	heavy_warning_active = false
 	heavy_warning_remaining = 0.0
 	GameState.mark_dungeon_room_cleared(dungeon_room_id)
-	_grant_common_enemy_loot(_enemy_armor_drop(), capanga_anchor.position)
-	SaveManager.save_active_slot()
 	astar.set_point_solid(BLOCKED_STAIRS_CELL, false)
 	stairs_contact_latched = false
 	_update_combat_status("%s derrotado — o selo que bloqueava a escada foi quebrado." % _enemy_name())
+	var progression_result := GameState.grant_progression_xp(_room_xp_source())
+	if bool(progression_result.get("success", false)):
+		_grant_common_enemy_loot(_enemy_armor_drop(), capanga_anchor.position)
+	_show_progression_result(progression_result)
+	SaveManager.save_active_slot()
 	_update_hud()
 	queue_redraw()
 
@@ -1035,6 +1075,17 @@ func _enemy_armor_drop() -> String:
 			return GameState.ITEM_ARMOR_HEAD
 		_:
 			return GameState.ITEM_ARMOR_CHEST
+
+
+func _room_xp_source() -> String:
+	match dungeon_room_id:
+		ROOM_ID_ONE:
+			return GameState.XP_SOURCE_DUNGEON_CAPANGA
+		ROOM_ID_TWO:
+			return GameState.XP_SOURCE_DUNGEON_LOBO
+		ROOM_ID_THREE:
+			return GameState.XP_SOURCE_DUNGEON_RASGA
+	return ""
 
 
 func _grant_common_enemy_loot(armor_item_id: String, drop_position: Vector2) -> void:
@@ -1488,8 +1539,12 @@ func _enemy_name() -> String:
 	return String(_enemy_profile()["name"])
 
 
+func _enemy_indicator_name() -> String:
+	return "Guará Corrompido" if String(_room_profile()["enemy_id"]) == ENEMY_ID_LOBO else _enemy_name()
+
+
 func _enemy_max_hp() -> float:
-	return float(_enemy_profile()["max_hp"])
+	return float(GameState.get_enemy_max_hp(float(_enemy_profile()["max_hp"])))
 
 
 func _enemy_patrol_speed() -> float:
@@ -1517,7 +1572,7 @@ func _enemy_attack_interval() -> float:
 
 
 func _enemy_basic_damage() -> int:
-	return int(_enemy_profile()["basic_damage"])
+	return GameState.get_enemy_damage(int(_enemy_profile()["basic_damage"]))
 
 
 func _enemy_has_heavy_attack() -> bool:
@@ -1525,7 +1580,7 @@ func _enemy_has_heavy_attack() -> bool:
 
 
 func _enemy_heavy_damage() -> int:
-	return int(_enemy_profile()["heavy_damage"])
+	return GameState.get_enemy_damage(int(_enemy_profile()["heavy_damage"]))
 
 
 func _enemy_heavy_warning() -> float:
@@ -1635,7 +1690,7 @@ func _move_player_with_input(delta: float, raw_input: Vector2) -> bool:
 		_update_status("Rota cancelada.")
 
 	var direction := raw_input.normalized()
-	var remaining_distance := PLAYER_SPEED * delta
+	var remaining_distance := GameState.get_player_movement_speed(PLAYER_SPEED) * delta
 	var moved_distance := 0.0
 	while remaining_distance > 0.0:
 		var step_length := minf(PLAYER_COLLISION_STEP, remaining_distance)
@@ -1694,7 +1749,7 @@ func _move_player_along_path(delta: float) -> void:
 
 	var waypoint := movement_path[path_index]
 	var previous_position := player_anchor.position
-	player_anchor.position = player_anchor.position.move_toward(waypoint, PLAYER_SPEED * delta)
+	player_anchor.position = player_anchor.position.move_toward(waypoint, GameState.get_player_movement_speed(PLAYER_SPEED) * delta)
 	_emit_step_feedback(previous_position.distance_to(player_anchor.position))
 	if player_anchor.position.distance_to(waypoint) <= 0.5:
 		player_anchor.position = waypoint
@@ -1731,7 +1786,7 @@ func _toggle_overview() -> void:
 		camera_tween.kill()
 
 	var target_position := player_anchor.position
-	var target_zoom := CLOSE_ZOOM
+	var target_zoom := Vector2.ONE * user_zoom_level
 	if overview_enabled:
 		target_position = _map_bounds().get_center()
 		var viewport_size := get_viewport_rect().size
@@ -1747,8 +1802,39 @@ func _toggle_overview() -> void:
 	_update_status("Visão geral ativada." if overview_enabled else "Câmera acompanhando o Cangaceiro.")
 
 
+func _change_camera_zoom(direction: int) -> bool:
+	if overview_enabled or camera_transitioning or direction == 0 or not _can_zoom_camera():
+		return false
+	user_zoom_level = clampf(user_zoom_level + float(direction) * CAMERA_ZOOM_STEP, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
+	SaveManager.set_camera_zoom(SaveManager.CHECKPOINT_DUNGEON, user_zoom_level)
+	if zoom_tween != null and zoom_tween.is_valid():
+		zoom_tween.kill()
+	zoom_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	zoom_tween.tween_property(camera, "zoom", Vector2.ONE * user_zoom_level, CAMERA_ZOOM_TIME)
+	return true
+
+
+func _can_zoom_camera() -> bool:
+	return (
+		not scene_transitioning
+		and not exit_prompt_visible
+		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (god_mode_panel == null or not god_mode_panel.is_panel_open())
+	)
+
+
 func _on_camera_transition_finished() -> void:
 	camera_transitioning = false
+
+
+func apply_camera_settings() -> void:
+	user_zoom_level = clampf(SaveManager.get_camera_zoom(SaveManager.CHECKPOINT_DUNGEON), MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
+	if overview_enabled:
+		return
+	if zoom_tween != null and zoom_tween.is_valid():
+		zoom_tween.kill()
+	camera.zoom = Vector2.ONE * user_zoom_level
 
 
 func _nearest_walkable_cell(world_position: Vector2) -> Vector2i:
@@ -1831,6 +1917,33 @@ func _spawn_popup(
 	})
 
 
+func _show_progression_result(result: Dictionary) -> void:
+	var granted_xp := int(result.get("granted_xp", 0))
+	if granted_xp <= 0:
+		return
+	_spawn_or_merge_xp_popup(granted_xp)
+	var levels_gained := int(result.get("levels_gained", 0))
+	if levels_gained > 0:
+		_update_combat_status("NÍVEL %d · +%d %s · VIDA RESTAURADA" % [
+			int(result.get("new_level", GameState.get_level())),
+			levels_gained,
+			"PONTO" if levels_gained == 1 else "PONTOS",
+		])
+
+
+func _spawn_or_merge_xp_popup(amount: int) -> void:
+	for index in range(combat_popups.size() - 1, -1, -1):
+		var popup := combat_popups[index]
+		if int(popup.get("xp_amount", 0)) <= 0 or float(popup.get("elapsed", 1.0)) > 0.35:
+			continue
+		popup["xp_amount"] = int(popup["xp_amount"]) + amount
+		popup["text"] = "+%d XP" % int(popup["xp_amount"])
+		combat_popups[index] = popup
+		return
+	_spawn_popup("+%d XP" % amount, player_anchor.position, COLOR_MAGIC, 16, true, 0.75)
+	combat_popups[-1]["xp_amount"] = amount
+
+
 func _attempt_lapada_seca() -> bool:
 	if not capanga_active or stun_remaining > 0.0 or scene_transitioning:
 		return false
@@ -1856,7 +1969,7 @@ func _attempt_lapada_seca() -> bool:
 	_play_audio("lapada_seca")
 	_trigger_screenshake(0.85)
 	_spawn_popup("LAPADA SECA!", capanga_anchor.position, COLOR_MAGIC, 22, true, 1.2)
-	_damage_capanga(ceili(capanga_hp), true, false)
+	_damage_capanga(ceili(capanga_hp), true, false, true)
 	_update_combat_status("LAPADA SECA — %s eliminado." % _enemy_name())
 	_update_hud()
 	return true
@@ -1932,6 +2045,7 @@ func _draw() -> void:
 	_draw_player()
 	if capanga_active and capanga_anchor.position.y > player_anchor.position.y:
 		_draw_capanga()
+	_draw_enemy_indicator()
 	_draw_ground_drops()
 	_draw_enemy_projectiles()
 	_draw_combat_popups()
@@ -2087,11 +2201,52 @@ func _draw_capanga() -> void:
 				Color("ffd0c8") if capanga_hit_flash_remaining > 0.0 else Color.WHITE
 			)
 
-	var health_rect := Rect2(position + Vector2(-18.0, -58.0), Vector2(36.0, 5.0))
+func _draw_enemy_indicator() -> void:
+	if not _should_draw_enemy_indicator():
+		return
+	var position := capanga_anchor.position.round()
+	var visible_top := position.y - 60.0
+	match _enemy_visual():
+		EnemyVisual.LOBO_PLACEHOLDER:
+			visible_top = position.y - 45.0
+		EnemyVisual.RASGA_PLACEHOLDER:
+			visible_top = position.y - 51.0
+	var font := ThemeDB.fallback_font
+	var indicator_rect := _resolve_enemy_indicator_rect(position, visible_top - position.y - 22.0, [])
+	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 8.0), "NV. %d" % GameState.get_enemy_display_level(), 8)
+	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 18.0), _enemy_indicator_name().to_upper(), 9)
+	var health_rect := Rect2(indicator_rect.position + Vector2(62.0, 22.0), Vector2(36.0, 5.0))
 	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
 	var health_width := health_rect.size.x * clampf(capanga_hp / _enemy_max_hp(), 0.0, 1.0)
 	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_ENEMY_HEALTH, true)
 	draw_rect(health_rect, COLOR_VOID, false, 1.0)
+
+
+func _should_draw_enemy_indicator() -> bool:
+	if not capanga_active or dungeon_room_id == ROOM_ID_FOUR:
+		return false
+	var screen_position := get_global_transform_with_canvas() * capanga_anchor.position
+	return Rect2(Vector2.ZERO, get_viewport_rect().size).has_point(screen_position)
+
+
+func _resolve_enemy_indicator_rect(position: Vector2, top_offset: float, occupied: Array[Rect2]) -> Rect2:
+	var rect := Rect2(Vector2(position.x - 80.0, position.y + top_offset), Vector2(160.0, 29.0))
+	while _indicator_overlaps(rect, occupied):
+		rect.position.y -= 12.0
+	return rect
+
+
+func _indicator_overlaps(rect: Rect2, occupied: Array[Rect2]) -> bool:
+	for other in occupied:
+		if rect.intersects(other):
+			return true
+	return false
+
+
+func _draw_outlined_centered_text(font: Font, baseline: Vector2, text: String, font_size: int) -> void:
+	for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_string(font, baseline + offset, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, font_size, Color.BLACK)
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, font_size, Color("f2dfbd"))
 
 
 func _draw_lobo_placeholder(position: Vector2) -> void:

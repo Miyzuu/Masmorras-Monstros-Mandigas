@@ -162,6 +162,61 @@ func _run() -> void:
 	_expect(bool(dungeon.get("scene_transitioning")), "O fade de entrada deve bloquear comandos.")
 	await create_timer(0.55).timeout
 	_expect(not bool(dungeon.get("scene_transitioning")), "O fade deve liberar comandos após 0,5 s.")
+	_expect(bool(dungeon.call("_should_draw_enemy_indicator")), "O inimigo comum vivo e visível deve mostrar o indicador.")
+	var indicator_player := dungeon.get_node("PlayerAnchor") as Node2D
+	var indicator_enemy := dungeon.get_node("RoomMobAnchor") as Node2D
+	var indicator_camera := dungeon.get_node("Camera2D") as Camera2D
+	var indicator_player_position := indicator_player.position
+	var indicator_camera_position := indicator_camera.position
+	var indicator_window_size := root.size
+	for window_size in [Vector2i(1536, 1024), Vector2i(1920, 1080)]:
+		root.size = window_size
+		for offset in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			indicator_player.position = indicator_enemy.position + offset * 80.0
+			indicator_camera.position = indicator_player.position
+			indicator_camera.force_update_scroll()
+			_expect(bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador da masmorra deve permanecer visível com janela ampliada e herói em cada um dos quatro lados.")
+	root.size = indicator_window_size
+	indicator_player.position = indicator_player_position
+	indicator_camera.position = indicator_camera_position
+	indicator_camera.force_update_scroll()
+	dungeon.set("scene_transitioning", true)
+	_expect(bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador não deve depender do estado de transição.")
+	dungeon.set("scene_transitioning", false)
+	dungeon.set("exit_prompt_visible", true)
+	_expect(bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador não deve depender do modal de saída.")
+	dungeon.set("exit_prompt_visible", false)
+	dungeon.set("defeat_prompt_visible", true)
+	_expect(bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador não deve depender do modal de derrota.")
+	dungeon.set("defeat_prompt_visible", false)
+	var occupied_indicator_rects: Array[Rect2] = [Rect2(Vector2(20.0, 20.0), Vector2(160.0, 29.0))]
+	var displaced_indicator: Rect2 = dungeon.call("_resolve_enemy_indicator_rect", Vector2(100.0, 100.0), -80.0, occupied_indicator_rects)
+	_expect(not displaced_indicator.intersects(occupied_indicator_rects[0]), "Indicadores colididos devem permanecer legíveis.")
+	_expect(int(displaced_indicator.position.y - 20.0) % 12 == 0, "Colisões devem deslocar em passos inteiros de 12 px.")
+	dungeon.set("capanga_active", false)
+	_expect(not bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador deve sumir quando o inimigo morrer.")
+	dungeon.set("capanga_active", true)
+	var enemy_position: Vector2 = dungeon.get_node("RoomMobAnchor").position
+	dungeon.get_node("RoomMobAnchor").position = Vector2(-10000.0, -10000.0)
+	_expect(not bool(dungeon.call("_should_draw_enemy_indicator")), "O indicador deve sumir fora da viewport.")
+	dungeon.get_node("RoomMobAnchor").position = enemy_position
+	for enemy_spec in [
+		[0, "CAPANGA", "CAPANGA"],
+		[1, "LOBO-GUARÁ CORROMPIDO", "GUARÁ CORROMPIDO"],
+		[2, "RASGA-MORTALHA", "RASGA-MORTALHA"],
+	]:
+		game_state.set("dungeon_room_index", enemy_spec[0])
+		_expect(str(dungeon.call("_enemy_name")).to_upper() == enemy_spec[1], "O nome canônico do inimigo deve permanecer disponível.")
+		_expect(str(dungeon.call("_enemy_indicator_name")).to_upper() == enemy_spec[2], "O indicador deve usar o nome visual aprovado.")
+	game_state.set("dungeon_room_index", 3)
+	_expect(not bool(dungeon.call("_should_draw_enemy_indicator")), "A sala do chefe não deve usar indicador comum.")
+	game_state.set("dungeon_room_index", 0)
+	game_state.set("dungeon_grade", 2)
+	dungeon.call("_reset_room_enemy")
+	_expect(int(dungeon.get("capanga_hp")) == 195, "O Capanga da masmorra deve receber a Vida de G2.")
+	_expect(int(dungeon.call("_enemy_basic_damage")) == 18, "O Capanga da masmorra deve receber o dano de G2.")
+	game_state.set("dungeon_grade", 0)
+	dungeon.call("_reset_room_enemy")
 
 	var dungeon_astar: AStarGrid2D = dungeon.get("astar")
 	var dungeon_player := dungeon.get_node("PlayerAnchor") as Node2D
@@ -198,6 +253,11 @@ func _run() -> void:
 	_expect(int(dungeon.get("rifle_ammo")) == 5, "A recarga interna deve completar o pente.")
 	_expect(int(dungeon.get("rifle_reserve_ammo")) == 5, "A recarga interna deve consumir somente 3 balas da reserva.")
 	_expect(_count_sfx(SFX_RELOAD) == 1, "Concluir a recarga interna não deve repetir o WAV.")
+	game_state.set("experience_total", 100)
+	dungeon.set("capanga_hp", 1.0)
+	dungeon.call("_damage_capanga", 1, false)
+	var dungeon_hud := dungeon.get("realtime_hud") as Control
+	_expect("NÍVEL 3" in str(dungeon_hud.get("combat_notice")), "O aviso visível da sala que sobe nível deve preservar o level-up.")
 
 	var exit_front: Vector2 = dungeon.call("_cell_to_world", Vector2i(1, 10))
 	var exit_door_top: Vector2 = dungeon.call("_cell_to_world", Vector2i(0, 10)) + Vector2(0.0, -25.0)
@@ -258,29 +318,30 @@ func _run() -> void:
 	_expect(int(returned_exploration.get("player_hp")) == 41, "O mapa externo deve manter os 41 HP.")
 	_expect(int(returned_exploration.get("rifle_ammo")) == 1, "O mapa externo deve manter 1 bala.")
 	_expect(int(returned_exploration.get("rifle_reserve_ammo")) == 5, "O mapa externo deve manter 5 balas na reserva.")
-	_expect(bool(returned_exploration.get("capanga_active")), "O Capanga comum deve renascer ao retornar de outra cena.")
-	_expect(is_equal_approx(float(returned_exploration.get("capanga_hp")), 150.0), "O Capanga renascido deve voltar com vida cheia.")
-	_expect(int(returned_exploration.get("capanga_state")) == 0, "O Capanga renascido deve voltar patrulhando.")
-	_expect(bool(game_state.call("is_encounter_defeated", "capanga_01")), "O renascimento não deve apagar o progresso já registrado.")
-	_expect(bool(returned_exploration.call("_is_dungeon_door_unlocked")), "O Capanga renascido não deve trancar novamente a porta já liberada.")
+	_expect(not bool(returned_exploration.get("capanga_active")), "O Capanga pago não deve renascer no mesmo Grau.")
+	_expect(bool(game_state.call("is_encounter_defeated", "capanga_01")), "O retorno não deve apagar o progresso já registrado.")
+	_expect(bool(returned_exploration.call("_is_dungeon_door_unlocked")), "O retorno não deve trancar novamente a porta já liberada.")
 	_expect(bool(returned_exploration.get("door_contact_latched")), "O retorno deve bloquear a reabertura imediata da porta.")
 	returned_exploration.call("_check_dungeon_door_contact")
 	_expect(
 		not bool(returned_exploration.get("dungeon_prompt_visible")),
 		"O modal não deve reabrir automaticamente no retorno."
 	)
-	var defeated_count_before_repeat := (game_state.get("defeated_encounters") as Dictionary).size()
-	returned_exploration.call("_damage_capanga", 150, false)
-	_expect(not bool(returned_exploration.get("capanga_active")), "O Capanga renascido deve poder ser derrotado novamente.")
-	_expect(
-		(game_state.get("defeated_encounters") as Dictionary).size() == defeated_count_before_repeat,
-		"Derrotá-lo novamente não deve duplicar o progresso do encontro."
-	)
 	returned_exploration.call("_toggle_overview")
-	_expect(not bool(returned_exploration.get("capanga_active")), "Alternar a visão com M não deve renascer o mob.")
+	_expect(not bool(returned_exploration.get("capanga_active")), "Alternar a visão com M não deve reabrir a fonte do Grau.")
 
 	returned_exploration.queue_free()
 	await process_frame
+	game_state.set("dungeon_grade", 1)
+	var next_grade_exploration := exploration_scene.instantiate()
+	root.add_child(next_grade_exploration)
+	next_grade_exploration.set_physics_process(false)
+	await process_frame
+	_expect(bool(next_grade_exploration.get("capanga_active")), "O Grau seguinte deve reabrir a fonte do Capanga externo.")
+	_expect(int(next_grade_exploration.get("capanga_hp")) == 173, "O Capanga externo deve renascer com a Vida de G1.")
+	next_grade_exploration.queue_free()
+	await process_frame
+	game_state.set("dungeon_grade", 0)
 
 	game_state.call("begin_dungeon", exterior_entry, 41, 1, 0)
 	var reentered_dungeon := dungeon_scene.instantiate()
@@ -294,6 +355,12 @@ func _run() -> void:
 	_expect(int(reentered_dungeon.get("rifle_ammo")) == 1, "Reentrar deve preservar a munição atual.")
 	_expect(int(reentered_dungeon.get("rifle_reserve_ammo")) == 5, "Reentrar deve preservar a reserva atual.")
 	_expect((game_state.get("dungeon_progress") as Dictionary).is_empty(), "Reentrar deve começar sem progresso interno.")
+	var repeated_enemy_gold := int(game_state.get("gold_score"))
+	var repeated_enemy_xp := int(game_state.get("experience_total"))
+	reentered_dungeon.set("capanga_hp", 1.0)
+	reentered_dungeon.call("_damage_capanga", 1, false)
+	_expect(int(game_state.get("gold_score")) == repeated_enemy_gold, "Repetir inimigo comum no mesmo Grau não deve duplicar ouro.")
+	_expect(int(game_state.get("experience_total")) == repeated_enemy_xp, "Repetir inimigo comum no mesmo Grau não deve duplicar XP.")
 	_test_fatal_projectile_clears_remaining(reentered_dungeon)
 	reentered_dungeon.queue_free()
 	_finish(game_state)
@@ -321,6 +388,10 @@ func _test_realtime_hud_contract(scene: Node, context: String) -> void:
 	_expect(hud.call("_next_weapon_name", "PEIXEIRA") == "RIFLE", "A próxima arma da Peixeira deve ser Rifle na %s." % context)
 	hud.call("set_hud_state", 41, 100, 100, 100, "PEIXEIRA", 1, 5, 5, 2, false, false, false, 0.0, 1.5)
 	_expect(int(hud.get("player_hp")) == 41 and str(hud.get("weapon_name")) == "PEIXEIRA", "O HUD deve manter os dados de combate na %s." % context)
+	hud.call("_on_level_up", 2, 3)
+	_expect(is_equal_approx(float(hud.get("level_highlight_remaining")), 0.6), "O nível deve realçar por 0,60 s na %s." % context)
+	hud.call("_process", 0.61)
+	_expect(is_zero_approx(float(hud.get("level_highlight_remaining"))), "O realce do nível deve terminar na %s." % context)
 
 
 func _test_fatal_projectile_clears_remaining(dungeon: Node) -> void:

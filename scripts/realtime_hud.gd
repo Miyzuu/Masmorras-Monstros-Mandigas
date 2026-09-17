@@ -25,8 +25,11 @@ const MEDALLION_PLACEHOLDER := "—"
 const MINIMAP_SIZE := Vector2(128.0, 142.0)
 const COMBAT_NOTICE_SIZE := Vector2(330.0, 50.0)
 const COMBAT_NOTICE_DURATION := 2.5
+const LEVEL_HIGHLIGHT_DURATION := 0.6
 const NOTICE_LINE_LENGTH := 43
 const GOLD_BUTTON_RECT := Rect2(508.0, 444.0, 108.0, 32.0)
+const LEVEL_BUTTON_RECT := Rect2(120.0, 352.0, 96.0, 122.0)
+const XP_TRACK_RECT := Rect2(124.0, 382.0, 10.0, 88.0)
 
 const CHROME_EQUIPMENT_PANEL := Rect2(2.0, 2.0, 58.0, 142.0)
 const CHROME_PORTRAIT_LEVEL_PANEL := Rect2(64.0, 2.0, 108.0, 142.0)
@@ -84,27 +87,55 @@ var reload_remaining := 0.0
 var reload_duration := 1.5
 var combat_notice := ""
 var combat_notice_remaining := 0.0
+var level_highlight_remaining := 0.0
+var interface_scale := 1.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_to_group("interface_scalable")
+	apply_interface_settings(SaveManager.interface_scale, SaveManager.interface_icons_visible)
+	GameState.level_up.connect(_on_level_up)
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	if combat_notice_remaining <= 0.0:
-		return
-	combat_notice_remaining = maxf(0.0, combat_notice_remaining - maxf(0.0, delta))
-	if combat_notice_remaining <= 0.0:
-		combat_notice = ""
+	var changed := false
+	if combat_notice_remaining > 0.0:
+		combat_notice_remaining = maxf(0.0, combat_notice_remaining - maxf(0.0, delta))
+		if combat_notice_remaining <= 0.0:
+			combat_notice = ""
+		changed = true
+	if level_highlight_remaining > 0.0:
+		level_highlight_remaining = maxf(0.0, level_highlight_remaining - maxf(0.0, delta))
+		changed = true
+	if changed:
+		queue_redraw()
+
+
+func _on_level_up(_levels_gained: int, _new_level: int) -> void:
+	level_highlight_remaining = LEVEL_HIGHLIGHT_DURATION
 	queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
+		_apply_scale_position()
 		queue_redraw()
+
+
+func apply_interface_settings(new_scale: float, _icons_visible: bool) -> void:
+	interface_scale = SaveManager.sanitize_interface_scale(new_scale)
+	scale = Vector2.ONE * interface_scale
+	_apply_scale_position()
+
+
+func _apply_scale_position() -> void:
+	position = Vector2.ZERO
+	var bottom_margin := DESIGN_CANVAS_SIZE.y - (MAIN_PANEL_POSITION.y + MAIN_PANEL_SIZE.y)
+	pivot_offset = Vector2(size.x * 0.5, size.y - bottom_margin)
 
 
 func set_hud_state(
@@ -150,7 +181,15 @@ func show_combat_notice(message: String, duration: float = COMBAT_NOTICE_DURATIO
 
 
 func get_gold_button_rect() -> Rect2:
-	return Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size)
+	return _scaled_screen_rect(Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size))
+
+
+func get_level_button_rect() -> Rect2:
+	return _scaled_screen_rect(Rect2(_canvas_offset() + LEVEL_BUTTON_RECT.position, LEVEL_BUTTON_RECT.size))
+
+
+func _scaled_screen_rect(rect: Rect2) -> Rect2:
+	return get_global_transform() * rect
 
 
 func _draw() -> void:
@@ -256,7 +295,20 @@ func _wrap_notice(message: String) -> PackedStringArray:
 
 func _draw_portrait_and_level() -> void:
 	var origin := _canvas_offset()
-	_draw_left_text(Rect2(origin + Vector2(124.0, 360.0), Vector2(84.0, 16.0)), "NÍVEL %s" % MEDALLION_PLACEHOLDER, 11, COLOR_TEXT)
+	var progress: Dictionary = GameState.get_level_progress()
+	var level_text := "NV. %d · MÁX." % int(progress["level"])
+	if not bool(progress["maximum"]):
+		level_text = "NV. %d · %d/%d" % [progress["level"], progress["current"], progress["required"]]
+	var level_color := COLOR_MAGIC if level_highlight_remaining > 0.0 else COLOR_TEXT
+	_draw_left_text(Rect2(origin + Vector2(124.0, 360.0), Vector2(92.0, 16.0)), level_text, 10, level_color)
+	var track := Rect2(origin + XP_TRACK_RECT.position, XP_TRACK_RECT.size)
+	draw_rect(track, COLOR_PANEL_INNER, true)
+	draw_rect(track, COLOR_BORDER_BRIGHT, false, 1.0)
+	var fill_height: float = floor(track.size.y * clampf(float(progress["ratio"]), 0.0, 1.0))
+	if fill_height > 0.0:
+		draw_rect(Rect2(track.position + Vector2(1.0, track.size.y - fill_height), Vector2(track.size.x - 2.0, fill_height - 1.0)), COLOR_MAGIC, true)
+	if GameState.attribute_points_available > 0:
+		_draw_centered_text(Rect2(origin + Vector2(194.0, 356.0), Vector2(18.0, 18.0)), "+", 14, COLOR_MAGIC)
 	_draw_content(CONTENT_PORTRAIT, Rect2(origin + Vector2(142.0, 394.0), CONTENT_PORTRAIT.size))
 
 

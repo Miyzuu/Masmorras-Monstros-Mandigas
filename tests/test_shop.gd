@@ -12,6 +12,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var game_state := root.get_node("GameState")
 	_test_transactions(game_state)
+	_test_resale_contract(game_state)
 	_test_atomic_failures(game_state)
 	_test_persistence(game_state)
 	await _test_exploration_modal(game_state)
@@ -36,6 +37,32 @@ func _test_transactions(game_state: Node) -> void:
 	_expect(bool(bought_ammo.get("success", false)), "A loja deve comprar um pacote de munição por 10 de ouro.")
 	_expect(int(game_state.get("gold_score")) == 20, "Comprar munição deve descontar exatamente 10 de ouro.")
 	_expect(int(game_state.get("rifle_reserve_ammo")) == 15, "O pacote deve adicionar exatamente 5 balas à reserva.")
+
+
+func _test_resale_contract(game_state: Node) -> void:
+	game_state.call("reset_session")
+	game_state.call("add_inventory_item", "health_potion", 2)
+	var potion_sale: Dictionary = game_state.call("shop_sell_one", "health_potion")
+	_expect(bool(potion_sale.get("success", false)) and int(potion_sale.get("price", 0)) == 10, "A revenda deve aceitar uma Poção por 10 de ouro.")
+	_expect(int(game_state.call("get_item_count", "health_potion")) == 1 and int(game_state.get("gold_score")) == 10, "Cada confirmação deve remover uma única Poção.")
+
+	game_state.call("add_inventory_item", "armor_head", 1)
+	var armor_sale: Dictionary = game_state.call("shop_sell_one", "armor_head")
+	_expect(bool(armor_sale.get("success", false)) and int(armor_sale.get("price", 0)) == 15, "A revenda deve aceitar uma armadura solta por 15 de ouro.")
+	_expect(int(game_state.call("get_item_count", "armor_head")) == 0 and int(game_state.get("gold_score")) == 25, "Vender armadura deve remover uma unidade e creditar 15.")
+
+	game_state.call("acquire_armor", "armor_chest")
+	var before_equipped := game_state.call("export_save_data") as Dictionary
+	var equipped_sale: Dictionary = game_state.call("shop_sell_one", "armor_chest")
+	_expect(str(equipped_sale.get("reason", "")) == "equipped", "Armadura equipada deve exigir desequipar primeiro.")
+	_expect(game_state.call("export_save_data") == before_equipped, "Recusar armadura equipada não pode alterar inventário nem ouro.")
+
+	game_state.call("add_inventory_item", "coin", 1)
+	var before_blocked := game_state.call("export_save_data") as Dictionary
+	for blocked_item in ["coin", "rifle", "ammo", "mission_item", "unique_item", "unknown"]:
+		var blocked_sale: Dictionary = game_state.call("shop_sell_one", blocked_item)
+		_expect(str(blocked_sale.get("reason", "")) == "blocked", "%s deve permanecer bloqueado para venda." % blocked_item)
+	_expect(game_state.call("export_save_data") == before_blocked, "Itens bloqueados não podem conceder ouro nem desaparecer.")
 
 
 func _test_atomic_failures(game_state: Node) -> void:
@@ -79,19 +106,29 @@ func _test_persistence(game_state: Node) -> void:
 	game_state.call("add_gold", 40)
 	game_state.call("shop_buy_health_potion")
 	game_state.call("shop_buy_rifle_ammo_pack")
+	game_state.call("add_inventory_item", "armor_feet", 1)
+	game_state.call("shop_sell_one", "armor_feet")
 	var saved: Dictionary = game_state.call("export_save_data")
 	game_state.call("reset_session")
 	game_state.call("import_save_data", saved)
-	_expect(int(game_state.get("gold_score")) == 10, "O save deve restaurar o saldo após compras.")
+	_expect(int(game_state.get("gold_score")) == 25, "O save deve restaurar o saldo após compra e revenda.")
 	_expect(int(game_state.get("rifle_reserve_ammo")) == 15, "O save deve restaurar a reserva comprada.")
 	_expect(int(game_state.call("get_item_count", "health_potion")) == 1, "O save deve restaurar a poção comprada.")
+	_expect(int(game_state.call("get_item_count", "armor_feet")) == 0, "O save não deve restaurar a unidade já vendida.")
 
 
 func _test_exploration_modal(game_state: Node) -> void:
+	var saves := root.get_node("SaveManager")
+	var test_root := "res://.godot/qa_shop_%d" % OS.get_process_id()
+	saves.call("set_storage_root_for_tests", test_root)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(test_root))
+	_expect(bool(saves.call("create_new_game", 1)), "O teste da Loja deve criar um save isolado.")
 	game_state.call("reset_session")
+	game_state.call("add_inventory_item", "health_potion", 2)
 	var packed := load("res://scenes/exploration.tscn") as PackedScene
 	_expect(packed != null, "A exploração deve carregar para validar a loja.")
 	if packed == null:
+		_cleanup_shop_test_saves(saves, test_root)
 		return
 	var exploration := packed.instantiate()
 	root.add_child(exploration)
@@ -102,6 +139,7 @@ func _test_exploration_modal(game_state: Node) -> void:
 	if shop == null or hud == null:
 		exploration.queue_free()
 		await process_frame
+		_cleanup_shop_test_saves(saves, test_root)
 		return
 
 	_clear_sfx_players()
@@ -112,6 +150,35 @@ func _test_exploration_modal(game_state: Node) -> void:
 	_expect(_count_sfx(SHOP_OPEN_SFX) == 1, "Abrir a loja deve tocar abrir_loja.wav uma vez.")
 	_expect(not bool(shop.call("open_shop")), "A loja já aberta não deve abrir novamente.")
 	_expect(_count_sfx(SHOP_OPEN_SFX) == 1, "Tentativa redundante não deve repetir o som de abertura.")
+
+	shop.call("_set_tab", 1)
+	_expect(int(shop.get("selected_tab")) == 1, "A aba VENDER deve usar a Loja existente.")
+	_expect((shop.call("_sell_entries") as Array).size() == 1, "A grade de venda deve listar somente tipos presentes ou equipados.")
+	shop.call("_select_sell_entry")
+	_expect(not bool(shop.get("confirmation_accept_selected")), "A confirmação deve iniciar em CANCELAR.")
+	_send_key(KEY_ENTER)
+	await process_frame
+	_expect(int(game_state.call("get_item_count", "health_potion")) == 2 and int(game_state.get("gold_score")) == 0, "Cancelar não deve vender nem conceder ouro.")
+	shop.call("_select_sell_entry")
+	_send_key(KEY_RIGHT)
+	_send_key(KEY_ENTER)
+	await process_frame
+	_expect(int(game_state.call("get_item_count", "health_potion")) == 1 and int(game_state.get("gold_score")) == 10, "Confirmar por teclado deve vender exatamente uma unidade.")
+	shop.call("_confirm_pending_sale")
+	_expect(int(game_state.call("get_item_count", "health_potion")) == 1 and int(game_state.get("gold_score")) == 10, "Repetir a confirmação não pode duplicar a venda.")
+	game_state.call("add_inventory_item", "armor_legs", 1)
+	shop.set("selected_sell_index", 1)
+	shop.call("_select_sell_entry")
+	var confirmation := shop.call("_confirmation_rects") as Dictionary
+	_send_shop_click(shop, (confirmation["cancel"] as Rect2).get_center())
+	_expect(int(game_state.call("get_item_count", "armor_legs")) == 1 and int(game_state.get("gold_score")) == 10, "Cancelar com o mouse não pode vender a armadura.")
+	shop.call("_select_sell_entry")
+	confirmation = shop.call("_confirmation_rects") as Dictionary
+	_send_shop_click(shop, (confirmation["confirm"] as Rect2).get_center())
+	_expect(int(game_state.call("get_item_count", "armor_legs")) == 0 and int(game_state.get("gold_score")) == 25, "Confirmar com o mouse deve vender uma armadura por 15.")
+	game_state.call("reset_session")
+	_expect(str(saves.call("load_slot", 1)).ends_with("exploration.tscn"), "A revenda deve salvar pelo fluxo existente da exploração.")
+	_expect(int(game_state.call("get_item_count", "health_potion")) == 1 and int(game_state.call("get_item_count", "armor_legs")) == 0 and int(game_state.get("gold_score")) == 25, "O reload deve preservar quantidades e ouro das revendas.")
 
 	_send_key(KEY_P)
 	await process_frame
@@ -136,6 +203,15 @@ func _test_exploration_modal(game_state: Node) -> void:
 	exploration.queue_free()
 	await process_frame
 	paused = false
+	_cleanup_shop_test_saves(saves, test_root)
+
+
+func _cleanup_shop_test_saves(saves: Node, test_root: String) -> void:
+	for file_name in ["save_slot_1.json", "save_slot_1.json.tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_root.path_join(file_name)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_root))
+	saves.call("set_storage_root_for_tests", "user://")
+	saves.set("active_slot", 0)
 
 
 func _test_blocked_scenes() -> void:
@@ -157,6 +233,14 @@ func _send_key(keycode: int) -> void:
 	event.keycode = keycode
 	event.pressed = true
 	Input.parse_input_event(event)
+
+
+func _send_shop_click(shop: Control, point: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = point
+	event.pressed = true
+	shop.call("_input", event)
 
 
 func _clear_sfx_players() -> void:
