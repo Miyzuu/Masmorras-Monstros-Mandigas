@@ -683,7 +683,6 @@ func _attempt_health_potion_boss() -> bool:
 		return false
 	if boss_potion_used_this_turn:
 		notice = "Limite de uma Poção de Vida por turno — escolha outra ação."
-		inventory_ui.show_notification(notice, GameState.ITEM_HEALTH_POTION)
 		queue_redraw()
 		return false
 
@@ -696,7 +695,6 @@ func _attempt_health_potion_boss() -> bool:
 				notice = "Nenhuma Poção de Vida disponível — o turno continua."
 			_:
 				notice = "Não foi possível usar a Poção — o turno continua."
-		inventory_ui.show_notification(notice, GameState.ITEM_HEALTH_POTION)
 		queue_redraw()
 		return false
 
@@ -705,10 +703,6 @@ func _attempt_health_potion_boss() -> bool:
 	hero_hp = GameState.player_hp
 	boss_potion_used_this_turn = true
 	_retry_boss_ground_drops()
-	inventory_ui.show_notification(
-		"Poção usada: +%d Vida" % healed,
-		GameState.ITEM_HEALTH_POTION
-	)
 	if inventory_ui.is_inventory_open():
 		inventory_ui.close_inventory()
 	_spawn_boss_popup("+%d VIDA" % healed, Vector2(136.0, 194.0), COLOR_HEAL, 22, true)
@@ -1183,6 +1177,9 @@ func _complete_boss_encounter(attack_result: String) -> void:
 		if granted_xp > 0:
 			_spawn_boss_popup("+%d XP" % granted_xp, Vector2(176.0, 204.0), COLOR_MAGIC, 16, true, 0.75)
 	if reward_granted:
+		var gold_reward := int(completion.get("gold", 0))
+		if gold_reward > 0:
+			inventory_ui.show_reward_notification("+%d moedas" % gold_reward, GameState.ITEM_COIN)
 		_grant_boss_loot()
 	SaveManager.save_active_slot(SaveManager.CHECKPOINT_COMPLETED)
 	if reward_granted:
@@ -1227,8 +1224,8 @@ func _collect_or_drop_boss_item(
 		accepted = int(inventory_result.get("accepted", 0)) == 1
 
 	if accepted:
-		inventory_ui.show_notification(
-			("Equipado: " if equipped else "Coletado: ") + GameState.get_item_name(item_id),
+		inventory_ui.show_reward_notification(
+			"%s ×1" % GameState.get_item_name(item_id),
 			item_id
 		)
 		return true
@@ -1238,10 +1235,6 @@ func _collect_or_drop_boss_item(
 			"remaining": GameState.GROUND_DROP_LIFETIME,
 			"index": drop_index,
 		})
-		inventory_ui.show_notification(
-			"Inventário cheio — no chão por 120 s",
-			item_id
-		)
 	return false
 
 

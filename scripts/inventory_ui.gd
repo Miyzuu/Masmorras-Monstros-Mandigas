@@ -15,8 +15,14 @@ const INVENTORY_COLUMNS := 4
 const INVENTORY_ROWS := 3
 const SLOT_GAP := 8.0
 const TOAST_DURATION := 2.5
+const DESIGN_CANVAS_SIZE := Vector2(768.0, 512.0)
+const TOAST_BASE_RECT := Rect2(632.0, 64.0, 120.0, 22.0)
+const TOAST_STACK_STEP := 26.0
+const TOAST_ICON_RECT := Rect2(3.0, 3.0, 16.0, 16.0)
+const TOAST_TEXT_RECT := Rect2(22.0, 3.0, 95.0, 16.0)
+const TOAST_FONT_SIZE := 6
 const QUICK_ICON_SIZE := 32.0
-const QUICK_ICON_TOP := 64.0
+const QUICK_ICON_TOP := 16.0
 const ATTRIBUTES_PANEL_SIZE := Vector2(480.0, 320.0)
 const ATTRIBUTE_ROW_HEIGHT := 42.0
 const ATTRIBUTE_NAMES := {
@@ -153,13 +159,11 @@ func _create_quick_button(label: String, tooltip: String) -> Button:
 func _layout_quick_access_buttons() -> void:
 	if quick_inventory_button == null or quick_attributes_button == null:
 		return
-	var icon_size := QUICK_ICON_SIZE * interface_scale
-	var gap := 8.0 * interface_scale
-	var right := size.x - 8.0
-	quick_attributes_button.position = Vector2(right - icon_size, QUICK_ICON_TOP)
-	quick_inventory_button.position = Vector2(right - icon_size * 2.0 - gap, QUICK_ICON_TOP)
-	quick_inventory_button.scale = Vector2.ONE * interface_scale
-	quick_attributes_button.scale = Vector2.ONE * interface_scale
+	var right := size.x - 16.0
+	quick_attributes_button.position = Vector2(right - QUICK_ICON_SIZE, QUICK_ICON_TOP)
+	quick_inventory_button.position = Vector2(right - QUICK_ICON_SIZE * 2.0 - 8.0, QUICK_ICON_TOP)
+	quick_inventory_button.scale = Vector2.ONE
+	quick_attributes_button.scale = Vector2.ONE
 	quick_inventory_button.size = Vector2.ONE * QUICK_ICON_SIZE
 	quick_attributes_button.size = Vector2.ONE * QUICK_ICON_SIZE
 
@@ -252,14 +256,15 @@ func _close_attributes() -> void:
 	close_inventory()
 
 
-func show_notification(message: String, item_id: String = "") -> void:
-	if message.is_empty():
+func show_reward_notification(message: String, item_id: String) -> void:
+	if message.is_empty() or item_id.is_empty():
 		return
 	toasts.append({
 		"message": message,
 		"item_id": item_id,
 		"elapsed": 0.0,
 		"duration": TOAST_DURATION,
+		"reward": true,
 	})
 	while toasts.size() > 4:
 		toasts.remove_at(0)
@@ -462,11 +467,8 @@ func _activate_inventory_slot(index: int) -> void:
 			var result := GameState.equip_inventory_item(index)
 			if bool(result.get("success", false)):
 				var message := "Equipado: %s" % GameState.get_item_name(item_id)
-				show_notification(message, item_id)
 				inventory_changed.emit(message)
 				_play_armor_equip_sound()
-			else:
-				show_notification("Não foi possível equipar esta peça.", item_id)
 
 
 func _unequip_slot(slot: String) -> void:
@@ -476,10 +478,7 @@ func _unequip_slot(slot: String) -> void:
 	var result := GameState.unequip_armor(slot)
 	if bool(result.get("success", false)):
 		var message := "Guardado: %s" % GameState.get_item_name(item_id)
-		show_notification(message, item_id)
 		inventory_changed.emit(message)
-	else:
-		show_notification("Inventário cheio — libere um slot primeiro.", item_id)
 
 
 func _use_health_potion() -> void:
@@ -490,13 +489,8 @@ func _use_health_potion() -> void:
 	if bool(result.get("success", false)):
 		var healed := int(result.get("healed", 0))
 		var message := "Poção usada: +%d Vida" % healed
-		show_notification(message, GameState.ITEM_HEALTH_POTION)
 		inventory_changed.emit(message)
 		_play_health_potion_sound()
-		return
-	match str(result.get("reason", "")):
-		"full_health": show_notification("Vida já está cheia.", GameState.ITEM_HEALTH_POTION)
-		_: show_notification("Nenhuma Poção de Vida no inventário.", GameState.ITEM_HEALTH_POTION)
 
 
 func _draw() -> void:
@@ -722,30 +716,59 @@ func _draw_toasts() -> void:
 	if toasts.is_empty():
 		return
 	var font := ThemeDB.fallback_font
-	var toast_width := minf(330.0, size.x - 24.0)
+	var pixel_scale := _notification_pixel_scale()
 	for index in range(toasts.size()):
 		var toast := toasts[index]
 		var elapsed := float(toast.get("elapsed", 0.0))
 		var duration := maxf(0.01, float(toast.get("duration", TOAST_DURATION)))
 		var alpha := clampf((duration - elapsed) / 0.35, 0.0, 1.0)
-		var rect := Rect2(
-			Vector2(size.x - toast_width - 12.0, 70.0 + float(index) * 54.0),
-			Vector2(toast_width, 46.0)
-		)
+		var rect := _toast_rect(index)
 		draw_rect(rect, Color(COLOR_PANEL, alpha * 0.96), true)
-		draw_rect(rect, Color(COLOR_BORDER_BRIGHT, alpha), false, 2.0)
+		draw_rect(rect, Color(COLOR_BORDER_BRIGHT, alpha), false, pixel_scale)
 		var item_id := str(toast.get("item_id", ""))
-		if not item_id.is_empty():
-			ItemVisualsScript.draw_item(self, Rect2(rect.position + Vector2(7.0, 6.0), Vector2(34.0, 34.0)), item_id)
-		draw_string(
-			font,
-			Vector2(rect.position.x + 48.0, rect.position.y + 28.0),
-			str(toast.get("message", "")),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			rect.size.x - 56.0,
-			12,
-			Color(COLOR_TEXT, alpha)
-		)
+		ItemVisualsScript.draw_item(self, Rect2(rect.position + TOAST_ICON_RECT.position * pixel_scale, TOAST_ICON_RECT.size * pixel_scale), item_id)
+		var lines := _wrap_reward_message(str(toast.get("message", "")))
+		var first_baseline := rect.position.y + (8.0 if lines.size() > 1 else 12.0) * pixel_scale
+		for line_index in range(lines.size()):
+			draw_string(
+				font,
+				Vector2(rect.position.x + TOAST_TEXT_RECT.position.x * pixel_scale, first_baseline + float(line_index) * 8.0 * pixel_scale),
+				lines[line_index],
+				HORIZONTAL_ALIGNMENT_LEFT,
+				TOAST_TEXT_RECT.size.x * pixel_scale,
+				roundi(float(TOAST_FONT_SIZE) * pixel_scale),
+				Color(COLOR_TEXT, alpha)
+			)
+
+
+func _notification_pixel_scale() -> float:
+	return maxf(1.0, floor(minf(size.x / DESIGN_CANVAS_SIZE.x, size.y / DESIGN_CANVAS_SIZE.y)))
+
+
+func _toast_rect(index: int) -> Rect2:
+	var pixel_scale := _notification_pixel_scale()
+	var canvas_offset := (size - DESIGN_CANVAS_SIZE * pixel_scale) * 0.5
+	return Rect2(
+		canvas_offset + (TOAST_BASE_RECT.position + Vector2(0.0, TOAST_STACK_STEP * float(index))) * pixel_scale,
+		TOAST_BASE_RECT.size * pixel_scale
+	)
+
+
+func _wrap_reward_message(message: String) -> PackedStringArray:
+	var cleaned := message.strip_edges()
+	var lines := PackedStringArray()
+	var current := ""
+	var font := ThemeDB.fallback_font
+	for word in cleaned.split(" ", false):
+		var candidate := str(word) if current.is_empty() else "%s %s" % [current, word]
+		if current.is_empty() or font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_SIZE).x <= TOAST_TEXT_RECT.size.x:
+			current = candidate
+		else:
+			lines.append(current)
+			current = str(word)
+	if not current.is_empty():
+		lines.append(current)
+	return lines
 
 
 func _panel_rect() -> Rect2:

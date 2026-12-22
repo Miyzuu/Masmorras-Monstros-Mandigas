@@ -50,6 +50,7 @@ func _test_transient_state(state: Node) -> void:
 
 
 func _test_panel(state: Node) -> void:
+	var original_size := root.size
 	var panel: CanvasLayer = load("res://scripts/god_mode_panel.gd").new()
 	root.add_child(panel)
 	_expect(not bool(panel.call("is_panel_open")), "Painel deve iniciar fechado.")
@@ -72,7 +73,11 @@ func _test_panel(state: Node) -> void:
 	_expect(not bool(panel.call("is_panel_open")), "Ctrl+Shift+C deve fechar sem alterar as opções.")
 	_expect(bool(state.get("god_mode_no_damage")), "Fechar o painel deve preservar Sem dano ativo.")
 	_expect(bool(state.get("god_mode_infinite_ammo")), "Fechar o painel deve preservar Munição infinita ativa.")
+	var indicator := panel.get("active_indicator") as Control
+	_expect(panel.call("_indicator_rect_for_viewport", Vector2(768.0, 512.0)) == Rect2(360.0, 80.0, 264.0, 24.0), "GOD MODE deve ocupar o retângulo lógico contratado.")
+	_expect(panel.call("_indicator_rect_for_viewport", Vector2(1920.0, 1080.0)) == Rect2(912.0, 188.0, 528.0, 48.0), "GOD MODE deve escalar por pixel inteiro em 1920×1080.")
 	panel.queue_free()
+	root.size = original_size
 
 
 func _test_scene_freeze() -> void:

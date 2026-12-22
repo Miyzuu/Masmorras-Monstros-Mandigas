@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+const DESIGN_CANVAS_SIZE := Vector2(768.0, 512.0)
+const INDICATOR_RECT := Rect2(360.0, 80.0, 264.0, 24.0)
+
 var panel: PanelContainer
 var no_damage_toggle: CheckButton
 var infinite_ammo_toggle: CheckButton
@@ -67,15 +70,13 @@ func _build_interface() -> void:
 
 	active_indicator = Label.new()
 	active_indicator.name = "GodModeIndicator"
-	active_indicator.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	active_indicator.offset_left = -280.0
-	active_indicator.offset_top = 16.0
-	active_indicator.offset_right = -16.0
-	active_indicator.offset_bottom = 40.0
-	active_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	active_indicator.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	active_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	active_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_indicator.add_theme_color_override("font_color", Color("ffd166"))
 	add_child(active_indicator)
+	get_viewport().size_changed.connect(_layout_indicator)
+	_layout_indicator()
 
 	panel.visible = false
 
@@ -86,6 +87,22 @@ func _sync_from_state() -> void:
 	no_damage_toggle.button_pressed = GameState.god_mode_no_damage
 	infinite_ammo_toggle.button_pressed = GameState.god_mode_infinite_ammo
 	_refresh_indicator()
+
+
+func _layout_indicator() -> void:
+	if active_indicator == null or get_viewport() == null:
+		return
+	var rect := _indicator_rect_for_viewport(get_viewport().get_visible_rect().size)
+	active_indicator.position = rect.position
+	active_indicator.size = rect.size
+	var pixel_scale := rect.size.x / INDICATOR_RECT.size.x
+	active_indicator.add_theme_font_size_override("font_size", roundi(12.0 * pixel_scale))
+
+
+func _indicator_rect_for_viewport(viewport_size: Vector2) -> Rect2:
+	var pixel_scale := maxf(1.0, floor(minf(viewport_size.x / DESIGN_CANVAS_SIZE.x, viewport_size.y / DESIGN_CANVAS_SIZE.y)))
+	var canvas_offset := (viewport_size - DESIGN_CANVAS_SIZE * pixel_scale) * 0.5
+	return Rect2(canvas_offset + INDICATOR_RECT.position * pixel_scale, INDICATOR_RECT.size * pixel_scale)
 
 
 func _refresh_indicator() -> void:

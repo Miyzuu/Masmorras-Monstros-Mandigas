@@ -131,6 +131,9 @@ func _run() -> void:
 		_finish(game_state)
 		return
 	_test_realtime_hud_contract(dungeon, "masmorra")
+	_test_player_escapes_mob_overlap(dungeon)
+	_test_mob_proximity(dungeon)
+	_test_directional_rifle(dungeon)
 	var dungeon_script_constants: Dictionary = dungeon.get_script().get_script_constant_map()
 	_expect(
 		int(dungeon_script_constants.get("CHARACTER_ATLAS_COLUMNS", 0)) == 10
@@ -256,8 +259,7 @@ func _run() -> void:
 	game_state.set("experience_total", 100)
 	dungeon.set("capanga_hp", 1.0)
 	dungeon.call("_damage_capanga", 1, false)
-	var dungeon_hud := dungeon.get("realtime_hud") as Control
-	_expect("NÍVEL 3" in str(dungeon_hud.get("combat_notice")), "O aviso visível da sala que sobe nível deve preservar o level-up.")
+	_expect("NÍVEL 3" in str((dungeon.get("status_label") as Label).text), "O status interno da sala deve preservar o level-up fora do canal de espólio.")
 
 	var exit_front: Vector2 = dungeon.call("_cell_to_world", Vector2i(1, 10))
 	var exit_door_top: Vector2 = dungeon.call("_cell_to_world", Vector2i(0, 10)) + Vector2(0.0, -25.0)
@@ -411,6 +413,74 @@ func _test_fatal_projectile_clears_remaining(dungeon: Node) -> void:
 	_expect(_count_sfx(SFX_DUNGEON_DEATH) == 1, "Entrar em derrota na masmorra deve tocar a morte uma vez.")
 	dungeon.call("_handle_player_defeat")
 	_expect(_count_sfx(SFX_DUNGEON_DEATH) == 1, "Repetir o estado de derrota não deve repetir o som.")
+
+
+func _test_mob_proximity(dungeon: Node) -> void:
+	var player := dungeon.get_node("PlayerAnchor") as Node2D
+	var mob := dungeon.get("capanga_anchor") as Node2D
+	var previous_hp := int(dungeon.get("player_hp"))
+	player.position = dungeon.call("_cell_to_world", Vector2i(8, 6))
+	mob.position = dungeon.call("_cell_to_world", Vector2i(6, 6))
+	dungeon.set("player_hp", 100)
+	dungeon.set("capanga_active", true)
+	dungeon.set("capanga_hp", 150.0)
+	dungeon.set("capanga_state", 1)
+	dungeon.set("capanga_attack_cooldown", 1.5)
+	dungeon.set("capanga_path", PackedVector2Array([player.position]))
+	dungeon.set("capanga_path_index", 0)
+	dungeon.set("capanga_repath_remaining", 0.2)
+	dungeon.call("_advance_capanga_ai", 0.1)
+	_expect((dungeon.get("capanga_path") as PackedVector2Array).is_empty(), "A mob da masmorra deve descartar o caminho ao entrar no alcance.")
+	dungeon.call("_advance_capanga_attack", 1.5)
+	_expect(int(dungeon.get("player_hp")) == 85, "A mob da masmorra deve continuar atacando após parar no alcance.")
+	mob.position = dungeon.call("_cell_to_world", Vector2i(5, 6))
+	_expect(not bool(dungeon.call("_capanga_can_attack_player")), "A mob da masmorra não deve atacar a 3 células.")
+	var astar := dungeon.get("astar") as AStarGrid2D
+	astar.set_point_solid(Vector2i(7, 6), true)
+	mob.position = dungeon.call("_cell_to_world", Vector2i(6, 6))
+	_expect(not bool(dungeon.call("_capanga_can_attack_player")), "A mob da masmorra não deve atacar através de um obstáculo.")
+	astar.set_point_solid(Vector2i(7, 6), false)
+	dungeon.set("player_hp", previous_hp)
+
+
+func _test_player_escapes_mob_overlap(dungeon: Node) -> void:
+	var player := dungeon.get_node("PlayerAnchor") as Node2D
+	var mob := dungeon.get("capanga_anchor") as Node2D
+	var previous_player_position := player.position
+	var previous_mob_position := mob.position
+	var previous_active := bool(dungeon.get("capanga_active"))
+	var overlap_cell := Vector2i(8, 6)
+	player.position = dungeon.call("_cell_to_world", overlap_cell)
+	mob.position = player.position
+	dungeon.set("capanga_active", true)
+	var escape_target: Vector2 = dungeon.call("_cell_to_world", Vector2i(9, 6))
+	var moved := bool(dungeon.call(
+		"_move_player_with_input",
+		0.35,
+		player.position.direction_to(escape_target)
+	))
+	_expect(moved, "O herói deve conseguir sair quando ocupa a mesma célula da mob na masmorra.")
+	_expect(
+		dungeon.call("_world_to_cell", player.position) != overlap_cell,
+		"A fuga deve retirar o herói da célula ocupada pela mob na masmorra."
+	)
+	player.position = previous_player_position
+	mob.position = previous_mob_position
+	dungeon.set("capanga_active", previous_active)
+
+
+func _test_directional_rifle(dungeon: Node) -> void:
+	var player := dungeon.get_node("PlayerAnchor") as Node2D
+	var previous_position := player.position
+	player.position += Vector2(-1.0, -1.0)
+	dungeon.call("_update_player_animation", 0.01, previous_position)
+	_expect(str(dungeon.get("player_facing_direction")) == "NW", "A masmorra deve selecionar NW pelo deslocamento real.")
+	var texture := dungeon.call("_player_rifle_texture") as Texture2D
+	_expect(texture != null and texture.resource_path.ends_with("heroi_rifle_NW_128.png"), "A masmorra deve usar o PNG NW aprovado.")
+	dungeon.call("_update_player_animation", 0.01, player.position)
+	_expect(str(dungeon.get("player_facing_direction")) == "NW", "Parado na masmorra, o herói deve manter a última direção.")
+	player.position = previous_position
+	dungeon.set("player_facing_direction", "SE")
 
 
 func _clear_sfx_players() -> void:

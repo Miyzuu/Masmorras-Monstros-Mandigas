@@ -17,7 +17,9 @@ const DEFAULT_VSYNC := true
 const DEFAULT_RESOLUTION_PRESET := "768x512"
 const DEFAULT_INTERFACE_SCALE := 1.0
 const DEFAULT_INTERFACE_ICONS_VISIBLE := true
-const INTERFACE_SCALES := [0.5, 0.75, 0.9, 1.0]
+const INTERFACE_SCALE_MIN := 0.5
+const INTERFACE_SCALE_MAX := 1.0
+const INTERFACE_SCALE_STEP := 0.05
 const RESOLUTION_PRESETS := {
 	"768x512": {"size": Vector2i(768, 512), "fullscreen": false},
 	"1536x1024": {"size": Vector2i(1536, 1024), "fullscreen": false},
@@ -342,11 +344,7 @@ func _sanitize_resolution(value: String) -> String:
 func sanitize_interface_scale(value: float) -> float:
 	if not is_finite(value):
 		return DEFAULT_INTERFACE_SCALE
-	var closest := float(INTERFACE_SCALES[0])
-	for option in INTERFACE_SCALES:
-		if absf(float(option) - value) < absf(closest - value):
-			closest = float(option)
-	return closest
+	return clampf(snappedf(value, INTERFACE_SCALE_STEP), INTERFACE_SCALE_MIN, INTERFACE_SCALE_MAX)
 
 
 func set_storage_root_for_tests(new_root: String) -> void:

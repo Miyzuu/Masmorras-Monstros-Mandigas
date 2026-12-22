@@ -30,6 +30,7 @@ var panel_open := false
 var category := Category.SHORTCUTS
 var mouse_position := Vector2(-1000.0, -1000.0)
 var dragging_audio := ""
+var dragging_interface_scale := false
 var original: Dictionary = {}
 var draft: Dictionary = {}
 var confirming_video := false
@@ -59,6 +60,7 @@ func open_panel() -> bool:
 	confirming_video = false
 	panel_open = true
 	visible = true
+	grab_focus()
 	queue_redraw()
 	return true
 
@@ -71,6 +73,7 @@ func close_panel() -> void:
 	panel_open = false
 	visible = false
 	dragging_audio = ""
+	dragging_interface_scale = false
 	closed.emit()
 
 
@@ -93,6 +96,8 @@ func _input(event: InputEvent) -> void:
 		mouse_position = event.position
 		if not dragging_audio.is_empty() and not confirming_video:
 			_set_audio_from_position(dragging_audio, event.position.x)
+		elif dragging_interface_scale and not confirming_video:
+			_set_interface_scale_from_position(event.position.x)
 		queue_redraw()
 		return
 	if event is InputEventMouseButton:
@@ -101,6 +106,7 @@ func _input(event: InputEvent) -> void:
 				_handle_click(event.position)
 			else:
 				dragging_audio = ""
+				dragging_interface_scale = false
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if confirming_video:
@@ -110,6 +116,9 @@ func _input(event: InputEvent) -> void:
 				_revert_video()
 		elif event.keycode == KEY_ESCAPE:
 			close_panel()
+		elif category == Category.INTERFACE and event.keycode in [KEY_LEFT, KEY_RIGHT]:
+			_adjust_interface_scale(-1 if event.keycode == KEY_LEFT else 1)
+			queue_redraw()
 
 
 func _handle_click(point: Vector2) -> void:
@@ -138,9 +147,9 @@ func _handle_click(point: Vector2) -> void:
 					dragging_audio = setting_name
 					_set_audio_from_position(setting_name, point.x)
 		Category.INTERFACE:
-			if _option_rect(0).has_point(point):
-				var scale_index := SaveManager.INTERFACE_SCALES.find(float(draft.get("interface_scale", 1.0)))
-				draft["interface_scale"] = SaveManager.INTERFACE_SCALES[(maxi(0, scale_index) + 1) % SaveManager.INTERFACE_SCALES.size()]
+			if _interface_slider_rect().grow(14.0).has_point(point):
+				dragging_interface_scale = true
+				_set_interface_scale_from_position(point.x)
 			elif _option_rect(1).has_point(point):
 				draft["interface_icons_visible"] = not bool(draft.get("interface_icons_visible", true))
 		Category.GAME:
@@ -188,6 +197,17 @@ func _revert_video() -> void:
 func _set_audio_from_position(setting_name: String, position_x: float) -> void:
 	var rect := _audio_slider_rect(setting_name)
 	draft[setting_name] = clampf((position_x - rect.position.x) / rect.size.x, 0.0, 1.0)
+
+
+func _set_interface_scale_from_position(position_x: float) -> void:
+	var rect := _interface_slider_rect()
+	var ratio := clampf((position_x - rect.position.x) / rect.size.x, 0.0, 1.0)
+	draft["interface_scale"] = SaveManager.sanitize_interface_scale(lerpf(SaveManager.INTERFACE_SCALE_MIN, SaveManager.INTERFACE_SCALE_MAX, ratio))
+
+
+func _adjust_interface_scale(direction: int) -> void:
+	var current := float(draft.get("interface_scale", SaveManager.DEFAULT_INTERFACE_SCALE))
+	draft["interface_scale"] = SaveManager.sanitize_interface_scale(current + float(direction) * SaveManager.INTERFACE_SCALE_STEP)
 
 
 func _sync_size() -> void:
@@ -250,9 +270,16 @@ func _draw_sound() -> void:
 
 
 func _draw_interface() -> void:
-	_draw_button(_option_rect(0), "ESCALA HUD + ÍCONES: %d%%" % roundi(float(draft.get("interface_scale", 1.0)) * 100.0))
+	var value := float(draft.get("interface_scale", SaveManager.DEFAULT_INTERFACE_SCALE))
+	var slider := _interface_slider_rect()
+	var ratio := inverse_lerp(SaveManager.INTERFACE_SCALE_MIN, SaveManager.INTERFACE_SCALE_MAX, value)
+	draw_string(ThemeDB.fallback_font, slider.position + Vector2(0.0, -12.0), "ESCALA DA HUD: %d%%" % roundi(value * 100.0), HORIZONTAL_ALIGNMENT_CENTER, slider.size.x, 12, COLOR_TEXT)
+	draw_rect(slider, COLOR_INNER, true)
+	draw_rect(Rect2(slider.position, Vector2(slider.size.x * ratio, slider.size.y)), COLOR_ACCENT, true)
+	draw_rect(slider, COLOR_BRIGHT if slider.grow(14.0).has_point(mouse_position) or has_focus() else COLOR_BORDER, false, 2.0)
+	draw_circle(Vector2(slider.position.x + slider.size.x * ratio, slider.get_center().y), 7.0, COLOR_BRIGHT)
 	_draw_button(_option_rect(1), "ÍCONES I / O: %s" % ("VISÍVEIS" if bool(draft.get("interface_icons_visible", true)) else "OCULTOS"))
-	_draw_hint("A escala afeta a HUD e os dois atalhos visuais em conjunto.")
+	_draw_hint("Use o mouse ou ← →. Faixa de 50% a 100%, em passos de 5%.")
 
 
 func _draw_game() -> void:
@@ -310,6 +337,11 @@ func _audio_slider_rect(setting_name: String) -> Rect2:
 	var index := ["master", "music", "effects"].find(setting_name)
 	var content := _content_rect()
 	return Rect2(content.position + Vector2(132.0, 58.0 + float(index) * 70.0), Vector2(250.0, 16.0))
+
+
+func _interface_slider_rect() -> Rect2:
+	var option := _option_rect(0)
+	return Rect2(option.position + Vector2(24.0, 28.0), Vector2(option.size.x - 48.0, 10.0))
 
 
 func _action_buttons() -> Dictionary:

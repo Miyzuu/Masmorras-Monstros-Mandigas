@@ -42,8 +42,24 @@ const DUNGEON_SCENE := "res://scenes/dungeon.tscn"
 const BOSS_SCENE := "res://scenes/main.tscn"
 const TITLE_MENU_SCENE := "res://scenes/title_menu.tscn"
 const CHARACTER_ATLAS: Texture2D = preload("res://assets/art/characters/animations/personagens_completo_se_animacoes_640x256_16c.png")
+const PLAYER_KNIFE_ATLAS: Texture2D = preload("res://assets/art/characters/animations/heroi_peixeira_walk_8dir_8f_128.png")
+const PLAYER_RIFLE_TEXTURES := {
+	"N": preload("res://assets/art/characters/directional/rifle/heroi_rifle_N_128.png"),
+	"NE": preload("res://assets/art/characters/directional/rifle/heroi_rifle_NE_128.png"),
+	"E": preload("res://assets/art/characters/directional/rifle/heroi_rifle_E_128.png"),
+	"SE": preload("res://assets/art/characters/directional/rifle/heroi_rifle_SE_128.png"),
+	"S": preload("res://assets/art/characters/directional/rifle/heroi_rifle_S_128.png"),
+	"SW": preload("res://assets/art/characters/directional/rifle/heroi_rifle_SW_128.png"),
+	"W": preload("res://assets/art/characters/directional/rifle/heroi_rifle_W_128.png"),
+	"NW": preload("res://assets/art/characters/directional/rifle/heroi_rifle_NW_128.png"),
+}
+const PLAYER_DIRECTION_KEYS := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
+const PLAYER_KNIFE_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+const DEFAULT_PLAYER_DIRECTION := "SE"
 const CHARACTER_FRAME_SIZE := Vector2(64.0, 64.0)
 const CHARACTER_FOOT_ANCHOR := Vector2(32.0, 60.0)
+const PLAYER_KNIFE_SOURCE_FRAME_SIZE := Vector2(128.0, 128.0)
+const PLAYER_KNIFE_SOURCE_FOOT_ANCHOR := Vector2(64.0, 120.0)
 const CHARACTER_ATLAS_COLUMNS := 10
 const CHARACTER_ATLAS_ROWS := 4
 const PLAYER_RIFLE_ROW := 0
@@ -57,6 +73,9 @@ const IDLE_FPS := 4.0
 const WALK_FIRST_COLUMN := 4
 const WALK_FRAME_COUNT := 6
 const WALK_FPS := 10.0
+const PLAYER_KNIFE_FRAME_COUNT := 8
+const PLAYER_KNIFE_WALK_FPS := 10.0
+const PLAYER_KNIFE_IDLE_FRAME := 2
 const STEP_DISTANCE := 42.0
 
 const RIFLE_STARTING_AMMO := 5
@@ -102,7 +121,7 @@ const ENEMY_PROFILES := {
 		"chase_speed": 150.0,
 		"detection_range": 6,
 		"disengage_range": 10,
-		"attack_range": 1,
+		"attack_range": 2,
 		"attack_interval": 1.5,
 		"basic_damage": 15,
 		"has_heavy_attack": true,
@@ -124,7 +143,7 @@ const ENEMY_PROFILES := {
 		"chase_speed": 220.0,
 		"detection_range": 6,
 		"disengage_range": 10,
-		"attack_range": 1,
+		"attack_range": 2,
 		"attack_interval": 0.8,
 		"basic_damage": 10,
 		"has_heavy_attack": false,
@@ -260,6 +279,9 @@ var step_distance_accumulator := 0.0
 var player_animation_state := ANIMATION_IDLE
 var player_animation_frame := 0
 var player_animation_elapsed := 0.0
+var player_facing_direction := DEFAULT_PLAYER_DIRECTION
+var player_knife_frame := PLAYER_KNIFE_IDLE_FRAME
+var player_knife_elapsed := float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
 var capanga_anchor: Node2D
 var capanga_animation_state := ANIMATION_IDLE
 var capanga_animation_frame := 0
@@ -514,16 +536,55 @@ func _advance_timers(delta: float) -> void:
 
 
 func _update_player_animation(delta: float, previous_position: Vector2) -> void:
+	var movement := player_anchor.position - previous_position
+	player_facing_direction = _direction_from_vector(movement, player_facing_direction)
+	_update_player_knife_animation(delta, not movement.is_zero_approx())
 	var result := _next_character_animation(
 		player_animation_state,
 		player_animation_frame,
 		player_animation_elapsed,
-		not player_anchor.position.is_equal_approx(previous_position),
+		not movement.is_zero_approx(),
 		delta
 	)
 	player_animation_state = int(result["state"])
 	player_animation_frame = int(result["frame"])
 	player_animation_elapsed = float(result["elapsed"])
+
+
+func _update_player_knife_animation(delta: float, moved: bool) -> void:
+	if not moved:
+		player_knife_frame = PLAYER_KNIFE_IDLE_FRAME
+		player_knife_elapsed = float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
+		return
+	var cycle_duration := float(PLAYER_KNIFE_FRAME_COUNT) / PLAYER_KNIFE_WALK_FPS
+	player_knife_elapsed = fmod(player_knife_elapsed + maxf(0.0, delta), cycle_duration)
+	player_knife_frame = floori(player_knife_elapsed * PLAYER_KNIFE_WALK_FPS) % PLAYER_KNIFE_FRAME_COUNT
+
+
+func _direction_from_vector(movement: Vector2, current_direction := DEFAULT_PLAYER_DIRECTION) -> String:
+	if movement.is_zero_approx():
+		return current_direction
+	var octant := posmod(roundi(movement.angle() / (PI * 0.25)), PLAYER_DIRECTION_KEYS.size())
+	return String(PLAYER_DIRECTION_KEYS[octant])
+
+
+func _player_rifle_texture() -> Texture2D:
+	return PLAYER_RIFLE_TEXTURES.get(
+		player_facing_direction,
+		PLAYER_RIFLE_TEXTURES[DEFAULT_PLAYER_DIRECTION]
+	) as Texture2D
+
+
+func _player_knife_region(direction := player_facing_direction, frame := player_knife_frame) -> Rect2:
+	var row := PLAYER_KNIFE_DIRECTIONS.find(direction)
+	if row < 0:
+		row = PLAYER_KNIFE_DIRECTIONS.find(DEFAULT_PLAYER_DIRECTION)
+	return Rect2(
+		float(posmod(frame, PLAYER_KNIFE_FRAME_COUNT)) * PLAYER_KNIFE_SOURCE_FRAME_SIZE.x,
+		float(row) * PLAYER_KNIFE_SOURCE_FRAME_SIZE.y,
+		PLAYER_KNIFE_SOURCE_FRAME_SIZE.x,
+		PLAYER_KNIFE_SOURCE_FRAME_SIZE.y
+	)
 
 
 func _update_capanga_animation(delta: float, previous_position: Vector2) -> void:
@@ -573,6 +634,8 @@ func _reset_player_animation_to_idle() -> void:
 	player_animation_state = ANIMATION_IDLE
 	player_animation_frame = 0
 	player_animation_elapsed = 0.0
+	player_knife_frame = PLAYER_KNIFE_IDLE_FRAME
+	player_knife_elapsed = float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
 	capanga_animation_state = ANIMATION_IDLE
 	capanga_animation_frame = 0
 	capanga_animation_elapsed = 0.0
@@ -1092,7 +1155,7 @@ func _grant_common_enemy_loot(armor_item_id: String, drop_position: Vector2) -> 
 	var loot := GameState.generate_common_enemy_loot(armor_item_id)
 	var gold_reward := int(loot.get("gold", 0))
 	if gold_reward > 0:
-		inventory_ui.show_notification("+%d moedas" % gold_reward, GameState.ITEM_COIN)
+		inventory_ui.show_reward_notification("+%d moedas" % gold_reward, GameState.ITEM_COIN)
 		_play_audio("coin_popup")
 	var item_offset := 0
 	for item_value in loot.get("items", []):
@@ -1118,8 +1181,8 @@ func _collect_or_drop_item(
 		accepted = int(inventory_result.get("accepted", 0)) == 1
 
 	if accepted:
-		inventory_ui.show_notification(
-			("Equipado: " if equipped else "Coletado: ") + GameState.get_item_name(item_id),
+		inventory_ui.show_reward_notification(
+			"%s ×1" % GameState.get_item_name(item_id),
 			item_id
 		)
 		return true
@@ -1129,10 +1192,6 @@ func _collect_or_drop_item(
 			"position": drop_position,
 			"remaining": GameState.GROUND_DROP_LIFETIME,
 		})
-		inventory_ui.show_notification(
-			"Inventário cheio — no chão por 120 s",
-			item_id
-		)
 	return false
 
 
@@ -1207,8 +1266,11 @@ func _advance_capanga_ai(delta: float) -> void:
 				return
 			if _enemy_uses_projectile():
 				_advance_ranged_enemy_movement(distance, delta)
-			elif distance > _enemy_attack_range():
+			elif not _capanga_can_attack_player():
 				_move_capanga_toward(_world_to_cell(player_anchor.position), _enemy_chase_speed(), delta)
+			else:
+				capanga_path.clear()
+				capanga_path_index = 0
 		EnemyState.RETURN:
 			var return_cell := _enemy_patrol_cell(capanga_return_target_index)
 			_move_capanga_toward(return_cell, _enemy_patrol_speed(), delta)
@@ -1222,7 +1284,7 @@ func _advance_ranged_enemy_movement(distance: int, delta: float) -> void:
 	if distance < _enemy_minimum_combat_range():
 		_move_capanga_away_from_player(delta)
 		return
-	if distance > _enemy_attack_range():
+	if not _capanga_can_attack_player():
 		_move_capanga_toward(_world_to_cell(player_anchor.position), _enemy_chase_speed(), delta)
 		return
 	capanga_path.clear()
@@ -1428,7 +1490,13 @@ func _distance_point_to_segment(point: Vector2, start: Vector2, finish: Vector2)
 
 
 func _capanga_can_attack_player() -> bool:
-	return _tile_distance_between_positions(capanga_anchor.position, player_anchor.position) <= _enemy_attack_range()
+	var attack_range := _enemy_attack_range()
+	var capanga_cell := _world_to_cell(capanga_anchor.position)
+	var player_cell := _world_to_cell(player_anchor.position)
+	if _tile_distance_between_positions(capanga_anchor.position, player_anchor.position) > attack_range:
+		return false
+	var attack_path := astar.get_id_path(capanga_cell, player_cell)
+	return not attack_path.is_empty() and attack_path.size() - 1 <= attack_range
 
 
 func _nearest_capanga_patrol_index() -> int:
@@ -1727,20 +1795,23 @@ func _resolve_player_motion(motion: Vector2) -> Vector2:
 func _is_walkable_player_position(world_position: Vector2) -> bool:
 	var origin_cell := _world_to_cell(player_anchor.position)
 	var cell := _world_to_cell(world_position)
-	if not _is_walkable_player_cell(cell):
+	var escaping_capanga := capanga_active and world_position.distance_squared_to(
+		capanga_anchor.position
+	) > player_anchor.position.distance_squared_to(capanga_anchor.position)
+	if not _is_walkable_player_cell(cell, escaping_capanga):
 		return false
 	if cell.x != origin_cell.x and cell.y != origin_cell.y:
-		if not _is_walkable_player_cell(Vector2i(cell.x, origin_cell.y)):
+		if not _is_walkable_player_cell(Vector2i(cell.x, origin_cell.y), escaping_capanga):
 			return false
-		if not _is_walkable_player_cell(Vector2i(origin_cell.x, cell.y)):
+		if not _is_walkable_player_cell(Vector2i(origin_cell.x, cell.y), escaping_capanga):
 			return false
 	return true
 
 
-func _is_walkable_player_cell(cell: Vector2i) -> bool:
+func _is_walkable_player_cell(cell: Vector2i, allow_capanga_overlap := false) -> bool:
 	if not astar.is_in_boundsv(cell) or astar.is_point_solid(cell):
 		return false
-	return not capanga_active or cell != _world_to_cell(capanga_anchor.position)
+	return allow_capanga_overlap or not capanga_active or cell != _world_to_cell(capanga_anchor.position)
 
 
 func _move_player_along_path(delta: float) -> void:
@@ -1981,7 +2052,6 @@ func _update_status(message: String) -> void:
 
 func _update_combat_status(message: String) -> void:
 	_update_status(message)
-	realtime_hud.show_combat_notice(message)
 
 
 func _update_hud() -> void:
@@ -2170,13 +2240,20 @@ func _character_sprite_region(row: int, animation_state: int, animation_frame: i
 func _draw_player() -> void:
 	var position := player_anchor.position
 	draw_circle(position + Vector2(0.0, 7.0), 9.0, Color(0.08, 0.05, 0.03, 0.35))
-	var player_row := PLAYER_KNIFE_ROW if current_weapon == Weapon.KNIFE else PLAYER_RIFLE_ROW
-	draw_texture_rect_region(
-		CHARACTER_ATLAS,
-		_character_draw_rect(position),
-		_character_sprite_region(player_row, player_animation_state, player_animation_frame),
-		Color("ffd8d0") if player_hit_flash_remaining > 0.0 else Color.WHITE
-	)
+	if current_weapon == Weapon.RIFLE:
+		draw_texture_rect(
+			_player_rifle_texture(),
+			_character_draw_rect(position),
+			false,
+			Color("ffd8d0") if player_hit_flash_remaining > 0.0 else Color.WHITE
+		)
+	else:
+		draw_texture_rect_region(
+			PLAYER_KNIFE_ATLAS,
+			_character_draw_rect(position),
+			_player_knife_region(),
+			Color("ffd8d0") if player_hit_flash_remaining > 0.0 else Color.WHITE
+		)
 	if heavy_warning_active:
 		var font := ThemeDB.fallback_font
 		draw_string(font, position + Vector2(-20.0, -58.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 28, COLOR_ALERT)
