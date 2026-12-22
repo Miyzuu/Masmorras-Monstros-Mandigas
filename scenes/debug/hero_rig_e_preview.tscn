@@ -1,0 +1,99 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/hero_rig_e.tscn" id="1_rig"]
+
+[sub_resource type="ViewportTexture" id="ViewportTexture_rig"]
+viewport_path = NodePath("Rig")
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
+bg_color = Color(0.035, 0.027, 0.02, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.52, 0.32, 0.15, 1)
+
+[node name="HeroRigEPreview" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.027, 0.02, 1)
+
+[node name="Rig" parent="." instance=ExtResource("1_rig")]
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 24.0
+offset_right = 520.0
+offset_bottom = 52.0
+text = "PILOTO — HERÓI RIFLE E — CUTOUT ARTICULADO"
+theme_override_colors/font_color = Color(0.94, 0.82, 0.62, 1)
+theme_override_font_sizes/font_size = 18
+
+[node name="Panel1x" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 80.0
+offset_right = 136.0
+offset_bottom = 208.0
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Preview1x" type="TextureRect" parent="Panel1x"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 84.0
+offset_bottom = 80.0
+texture = SubResource("ViewportTexture_rig")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Label" type="Label" parent="Panel1x"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 94.0
+offset_right = 96.0
+offset_bottom = 118.0
+text = "1× — 64 px"
+horizontal_alignment = 1
+
+[node name="Panel4x" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 80.0
+offset_right = 472.0
+offset_bottom = 376.0
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Preview4x" type="TextureRect" parent="Panel4x"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 276.0
+offset_bottom = 272.0
+texture = SubResource("ViewportTexture_rig")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Label" type="Label" parent="Panel4x"]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 270.0
+offset_right = 200.0
+offset_bottom = 294.0
+text = "4× — nearest"
+horizontal_alignment = 1
