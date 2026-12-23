@@ -79,7 +79,7 @@ Esta entrada aplica-se somente aos dois atlas e ao README em `assets/art/ui/hud_
 
 Esta entrada cobre somente `lapada_seca.wav`, `rifle_tiro.wav`, `recarregar.wav`, `corpo_caindo_morte.wav` e `bebendo_pocao.wav` em `assets/art/audio/`. Os cinco MP3 originais permanecem fora do repositório, em `Downloads/`, sem alteração.
 
-- Origem declarada: arquivos fornecidos e explicitamente aprovados pelo usuário para uso no projeto. Não foi apresentada documentação de autoria, licença pública ou autorização de redistribuição pública. O aceite para o projeto não deve ser descrito como CC0, domínio público ou licença open source; confirmar os direitos de publicação antes de distribuir.
+- Origem declarada: arquivos fornecidos para uso no projeto. Em 22/12/2026 o usuário informou que `rifle_tiro.wav` é do Pixabay, com links perdidos: fonte provável, não comprovada (https://pixabay.com/sound-effects/battle-rifle-42734/). Licença não verificada. Não é criação original declarada. Os demais arquivos desta seção seguem sem alteração.
 - Formato final: WAV PCM estéreo, 44.100 Hz, 16-bit, sem compressão. O formato é lido nativamente pelo Godot e evita nova perda com recodificação; o conjunto final ocupa cerca de 1,19 MiB.
 - Tratamento comum: decodificação local pelo Godot, remoção de DC por canal, corte apenas de bordas abaixo do limiar documentado, fade linear de 5 ms nas duas extremidades e escrita PCM. Nenhuma camada, síntese, mudança de pitch, reverberação ou efeito novo foi adicionado.
 
@@ -114,7 +114,7 @@ Esta entrada cobre somente `lapada_seca.wav`, `rifle_tiro.wav`, `recarregar.wav`
 
 Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: cinco substituições (`rifle_tiro.wav`, `lapada_seca.wav`, `recarregar.wav`, `bebendo_pocao.wav` e `peixeira_hit.wav`) e sete inclusões. As versões homônimas documentadas nas seções 6 e 7 permanecem acima somente como histórico e foram superadas pelos hashes desta seção. `critical_hit.wav`, `peixeira_draw.wav`, `corpo_caindo_morte.wav`, `sfx_xp_gain.wav`, a HUD e os demais áudios não foram substituídos.
 
-- Origem declarada: 12 MP3 fornecidos e explicitamente aprovados pelo usuário na pasta `C:\Users\Caio Vilar\Downloads\AUDIOS APROVADOS\`. Os originais foram lidos sem alteração e permanecem fora do repositório.
+- Origem declarada: 12 MP3 em `AUDIOS APROVADOS`. Em 22/12/2026 o usuário informou que `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são do Pixabay, com links perdidos. `rifle_tiro.wav`: fonte provável, não comprovada. `morte_jogador_masmorra.wav`: página, autor e licença não recuperados. Não são criação original.
 - Direitos: não foi apresentada documentação de autoria, licença pública ou autorização de redistribuição pública. O aceite para uso no projeto não deve ser descrito como CC0, domínio público ou licença open source; confirmar os direitos de publicação antes de distribuir.
 - Formato final: WAV PCM estéreo, 44.100 Hz, 16-bit, sem compressão.
 - Tratamento comum: decodificação local pelo Godot; corte somente nas bordas segundo envelope RMS de 10 ms a −60 dBFS, com 10 ms de margem anterior e 30 ms posterior; correção de DC por canal; fades lineares de 5 ms; ajuste de pico por categoria. Não houve mudança de pitch, compressão dinâmica, reverberação, camada, síntese ou recorte interno.
@@ -133,6 +133,8 @@ Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: c
 | `RECARREGANDO.MP3` | `42aa561e22c53ffcdbcb25618050f3298bce7017c3fa725125d5dd68c49ba22f` | `recarregar.wav` | 1,358 → 1,326 s | −3,00 / −20,99 dBFS | `8f619aee3372607771feb3f217e24ee42b8fddafab8aa2cf8db650342b32ef6a` |
 | `RIFLE ATIRANDO.MP3` | `2e8607065b17a874183cb51cbd6cd658fc60649a10345fadce893f1608e2ce2d` | `rifle_tiro.wav` | 1,855 → 1,807 s | −3,00 / −20,53 dBFS | `332c18abee46d3d62bc996fe9dc994dadad0c8955c7dcfef2c0adc913c84f290` |
 | `VENCEU A MASMORRA (BOSS).mp3` | `045f999424f6352dccb597cb94139a1ad76394f3bb776bc4ae852148febb85aa` | `vitoria_boss_masmorra.wav` | 3,265 → 1,072 s | −4,00 / −15,98 dBFS | `bc9b3530cb7153caf72b8f7d417d5e6b912eb4a294c265d676f9a243026fe1da` |
+
+Nota 22/12/2026: `morte_jogador_masmorra.wav` é do Pixabay, página não recuperada; `rifle_tiro.wav` é do Pixabay, fonte provável, não comprovada.
 
 - Validação técnica da origem: os 12 WAV foram reabertos após a escrita e confirmados como PCM estéreo 44,1 kHz/16-bit. Os picos permanecem abaixo de 0 dBFS, sem amostras saturadas; o DC residual foi relido após o processamento.
 - Validação da integração: os 12 hashes no checkout coincidem com a origem aprovada; o Godot 4.7.2 reimportou os 12 recursos com exit 0. Os métodos e gatilhos foram cobertos pelas suítes de áudio/VFX, combate em tempo real, exploração, inventário/equipamento, masmorra e chefe/arena. A recarga carregada permanece abaixo de 1,5 s.
@@ -164,8 +166,10 @@ aprovações e limitações de licença não são alterados por esta confirmaç�
   uso no projeto. Não foi apresentada licença pública ou autorização de
   redistribuição pública; não atribuir CC0, domínio público ou licença open
   source por inferência.
-- `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são criações próprias do
-  usuário, conforme declaração registrada nas decisões do projeto.
+- `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são do Pixabay, conforme o
+  usuário informou em 22/12/2026 (links perdidos); a declaração anterior de
+  criação própria está superada. `rifle_tiro.wav`: fonte provável, não
+  comprovada. `morte_jogador_masmorra.wav`: página, autor e licença não recuperados.
 - Os demais arquivos abaixo são versões aprovadas para uso no projeto; esta
   entrada não altera a decisão artística nem declara autoria não documentada.
 
