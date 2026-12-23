@@ -17,6 +17,8 @@ func _run() -> void:
 	_test_invalid_saves(saves, state)
 	_test_safe_replacement(saves, state)
 	_test_import_types(state)
+	_test_progression_save_contract(state)
+	_test_dungeon_grade_contract(state)
 	_test_checkpoint_roundtrip(saves, state)
 	_test_pause_layout()
 	_test_controls_consistency()
@@ -107,6 +109,99 @@ func _test_checkpoint_roundtrip(saves: Node, state: Node) -> void:
 	_expect(bool(saves.call("save_active_slot", "completed")), "Checkpoint completo deve ser gravado.")
 	_expect(str(saves.call("load_slot", 1)).ends_with("exploration.tscn"), "Conclusão deve retornar à exploração.")
 	_expect(not bool(state.get("dungeon_active")), "Conclusão deve desativar a masmorra.")
+
+
+func _test_progression_save_contract(state: Node) -> void:
+	var thresholds := [0, 50, 120, 220, 440, 660, 880]
+	for index in range(thresholds.size()):
+		state.call("import_save_data", {"experience_total": thresholds[index]})
+		_expect(int(state.call("get_level")) == index + 1, "O nível deve ser derivado do limiar cumulativo %d." % thresholds[index])
+	state.call("import_save_data", {"experience_total": 40})
+	var multiple_levels: Dictionary = state.call("grant_progression_xp", state.XP_SOURCE_DUNGEON_BOSS)
+	_expect(int(multiple_levels.get("levels_gained", 0)) == 2, "Cruzar dois limiares em um ganho deve subir dois níveis.")
+	_expect(int(state.get("attribute_points_available")) == 2, "Subir dois níveis em um ganho deve conceder exatamente dois pontos.")
+	state.call("reset_session")
+	var reward_total := 0
+	for spec in [
+		[state.XP_SOURCE_EXTERIOR_CAPANGA, 20],
+		[state.XP_SOURCE_DUNGEON_CAPANGA, 30],
+		[state.XP_SOURCE_DUNGEON_LOBO, 30],
+		[state.XP_SOURCE_DUNGEON_RASGA, 40],
+		[state.XP_SOURCE_DUNGEON_BOSS, 100],
+	]:
+		var reward: Dictionary = state.call("grant_progression_xp", spec[0])
+		_expect(int(reward.get("granted_xp", 0)) == int(spec[1]), "Cada fonte deve conceder sua recompensa exata.")
+		reward_total += int(reward.get("granted_xp", 0))
+	_expect(reward_total == 220, "Um conjunto completo do grau deve somar 220 XP.")
+
+	state.call("reset_session")
+	state.call("set_player_hp", 17)
+	var first: Dictionary = state.call("grant_progression_xp", state.XP_SOURCE_EXTERIOR_CAPANGA)
+	_expect(int(first.get("granted_xp", 0)) == 20 and int(state.call("get_level")) == 1, "20 XP não devem antecipar o nível 2.")
+	var level_up: Dictionary = state.call("grant_progression_xp", state.XP_SOURCE_DUNGEON_CAPANGA)
+	_expect(int(level_up.get("levels_gained", 0)) == 1, "50 XP cumulativos devem subir exatamente um nível.")
+	_expect(int(state.get("player_hp")) == int(state.call("get_player_max_hp")), "Subir nível deve restaurar a vida ao máximo atual.")
+	_expect(int(state.get("attribute_points_available")) == 1, "Cada nível obtido deve conceder um ponto.")
+	var duplicate: Dictionary = state.call("grant_progression_xp", state.XP_SOURCE_DUNGEON_CAPANGA)
+	_expect(not bool(duplicate.get("success", true)) and int(state.get("experience_total")) == 50, "A mesma fonte e grau não devem conceder XP novamente.")
+	_expect(int(state.get("attribute_points_available")) == 1, "Recompensa duplicada não deve conceder outro ponto.")
+
+	var saved: Dictionary = state.call("export_save_data")
+	_expect(not saved.has("level"), "O nível derivado não deve ser persistido.")
+	state.call("reset_session")
+	state.call("import_save_data", saved)
+	_expect(int(state.call("get_level")) == 2 and int(state.get("attribute_points_available")) == 1, "XP e pontos devem sobreviver ao roundtrip.")
+	_expect(not bool(state.call("grant_progression_xp", state.XP_SOURCE_EXTERIOR_CAPANGA).get("success", true)), "As chaves de recompensa devem sobreviver ao save.")
+	state.set("dungeon_grade", 1)
+	_expect(bool(state.call("grant_progression_xp", state.XP_SOURCE_EXTERIOR_CAPANGA).get("success", false)), "Um novo grau deve liberar a mesma fonte uma vez.")
+
+	state.call("import_save_data", {"player_hp": 75, "gold_score": 5})
+	_expect(int(state.get("experience_total")) == 0 and int(state.call("get_level")) == 1, "Save antigo deve migrar para nível 1 sem XP.")
+	_expect(int(state.get("attribute_points_available")) == 0, "Save antigo deve migrar sem pontos.")
+	state.call("import_save_data", {"experience_total": 9999, "dungeon_grade": 999, "attribute_points_available": 999})
+	_expect(int(state.get("experience_total")) == 880 and int(state.call("get_level")) == 7, "XP importado deve respeitar o limite do nível 7.")
+	_expect(int(state.get("dungeon_grade")) == 3 and int(state.get("attribute_points_available")) == 6, "Grau e pontos importados devem ser saneados.")
+
+
+func _test_dungeon_grade_contract(state: Node) -> void:
+	var expected := [
+		[150, 15, 100, 10, 0.30, 0.20, 250],
+		[173, 17, 95, 15, 0.35, 0.25, 300],
+		[195, 18, 90, 20, 0.40, 0.30, 350],
+		[218, 20, 85, 25, 0.45, 0.35, 400],
+	]
+	for grade in range(expected.size()):
+		state.call("reset_session")
+		state.set("dungeon_grade", grade)
+		var row: Array = expected[grade]
+		_expect(int(state.call("get_enemy_max_hp", 150.0)) == row[0], "Grau %d deve escalar a Vida com teto." % grade)
+		_expect(int(state.call("get_enemy_damage", 15)) == row[1], "Grau %d deve escalar o dano com teto." % grade)
+		_expect(int(state.call("reduce_enemy_damage", 100)) == row[2], "Grau %d deve aplicar a Defesa inimiga." % grade)
+		_expect(int(state.call("get_common_enemy_gold")) == row[3], "Grau %d deve usar o ouro comum exato." % grade)
+		_expect(is_equal_approx(float(state.call("get_common_potion_drop_chance")), row[4]), "Grau %d deve usar a chance de Poção exata." % grade)
+		_expect(is_equal_approx(float(state.call("get_common_armor_drop_chance")), row[5]), "Grau %d deve usar a chance de Armadura exata." % grade)
+		_expect(int(state.call("get_boss_gold_reward")) == row[6], "Grau %d deve usar o ouro do chefe exato." % grade)
+		_expect(int(state.call("get_enemy_display_level")) == grade + 1, "Grau %d deve exibir o nível correspondente." % grade)
+
+	state.call("reset_session")
+	for completed_grade in range(4):
+		state.call("begin_dungeon", Vector2.ZERO, 100, 5, 0)
+		var gold_before := int(state.get("gold_score"))
+		var completion: Dictionary = state.call("complete_dungeon")
+		_expect(bool(completion.get("success", false)), "Cada nova execução deve aceitar uma conclusão.")
+		_expect(int(completion.get("completed_grade", -1)) == completed_grade, "O chefe deve registrar XP no Grau concluído.")
+		_expect(int(completion.get("gold", 0)) == expected[completed_grade][6], "O chefe deve pagar antes de avançar o Grau.")
+		_expect(int(state.get("gold_score")) == gold_before + expected[completed_grade][6], "O ouro do chefe deve ser creditado uma vez.")
+		_expect(bool(state.call("has_xp_rewarded", state.XP_SOURCE_DUNGEON_BOSS, completed_grade)), "O XP do chefe deve pertencer ao Grau encerrado.")
+		_expect(int(state.get("dungeon_grade")) == mini(3, completed_grade + 1), "Vitória deve avançar exatamente um Grau até G3.")
+		var duplicate: Dictionary = state.call("complete_dungeon")
+		_expect(not bool(duplicate.get("success", true)), "A mesma execução não pode concluir duas vezes.")
+	state.call("begin_dungeon", Vector2.ZERO, 100, 5, 0)
+	var gold_before_repeated_g3 := int(state.get("gold_score"))
+	var repeated_g3: Dictionary = state.call("complete_dungeon")
+	_expect(int(state.get("dungeon_grade")) == 3, "Nova vitória em G3 deve manter o Grau máximo.")
+	_expect(not bool(repeated_g3.get("success", true)), "Repetir o chefe no G3 deve recusar a recompensa completa.")
+	_expect(int(state.get("gold_score")) == gold_before_repeated_g3, "Repetir o chefe no G3 não deve duplicar ouro.")
 
 
 func _test_pause_layout() -> void:

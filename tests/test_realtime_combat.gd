@@ -49,6 +49,8 @@ func _run() -> void:
 	_test_rifle_rules(exploration)
 	_test_knife_rules(exploration)
 	_test_capanga_states_and_speeds(exploration)
+	_test_capanga_proximity(exploration)
+	_test_player_escapes_capanga_overlap(exploration)
 	_test_capanga_attack_sequence(exploration)
 	_test_successful_parry(exploration)
 	_test_failed_parry(exploration)
@@ -362,6 +364,48 @@ func _test_capanga_attack_sequence(exploration: Node) -> void:
 	_expect(int(exploration.get("player_hp")) == 25, "O ataque pesado deve causar 30 de dano após o alerta.")
 
 
+func _test_capanga_proximity(exploration: Node) -> void:
+	_reset_state(exploration)
+	var player := exploration.get_node("PlayerAnchor") as Node2D
+	var capanga := exploration.get_node("CapangaAnchor") as Node2D
+	player.position = exploration.call("_cell_to_world", Vector2i(8, 6))
+	capanga.position = exploration.call("_cell_to_world", Vector2i(6, 6))
+	exploration.set("capanga_state", STATE_CHASE)
+	exploration.set("capanga_path", PackedVector2Array([exploration.call("_cell_to_world", Vector2i(8, 6))]))
+	exploration.set("capanga_path_index", 0)
+	exploration.set("capanga_repath_remaining", 0.2)
+	exploration.call("_advance_capanga_ai", 0.1)
+	_expect((exploration.get("capanga_path") as PackedVector2Array).is_empty(), "Ao entrar no alcance, o mob deve descartar o caminho antigo.")
+	_expect(int(exploration.get("capanga_path_index")) == 0, "Ao entrar no alcance, o índice do caminho deve ser reiniciado.")
+	exploration.call("_advance_capanga_attack", 1.5)
+	_expect(int(exploration.get("player_hp")) == 85, "Parado no alcance, o mob deve continuar processando o ataque.")
+	capanga.position = exploration.call("_cell_to_world", Vector2i(5, 6))
+	_expect(not bool(exploration.call("_capanga_can_attack_player")), "O Capanga não deve atacar a 3 células.")
+	capanga.position = exploration.call("_cell_to_world", Vector2i(8, 5))
+	player.position = exploration.call("_cell_to_world", Vector2i(10, 5))
+	_expect(not bool(exploration.call("_capanga_can_attack_player")), "O Capanga não deve atacar através de um obstáculo.")
+
+
+func _test_player_escapes_capanga_overlap(exploration: Node) -> void:
+	_reset_state(exploration)
+	var player := exploration.get_node("PlayerAnchor") as Node2D
+	var capanga := exploration.get_node("CapangaAnchor") as Node2D
+	var overlap_cell := Vector2i(8, 6)
+	player.position = exploration.call("_cell_to_world", overlap_cell)
+	capanga.position = player.position
+	var escape_target: Vector2 = exploration.call("_cell_to_world", Vector2i(9, 6))
+	var moved := bool(exploration.call(
+		"_move_player_with_input",
+		0.35,
+		player.position.direction_to(escape_target)
+	))
+	_expect(moved, "O herói deve conseguir sair quando ocupa a mesma célula do Capanga.")
+	_expect(
+		exploration.call("_world_to_cell", player.position) != overlap_cell,
+		"O movimento de fuga deve retirar o herói da célula ocupada pelo Capanga."
+	)
+
+
 func _test_successful_parry(exploration: Node) -> void:
 	_reset_state(exploration)
 	_set_adjacent_positions(exploration)
@@ -467,6 +511,7 @@ func _test_player_defeat_and_regeneration(exploration: Node) -> void:
 
 func _test_capanga_defeat(exploration: Node, game_state: Node) -> void:
 	_reset_state(exploration)
+	game_state.set("experience_total", 40)
 	_set_adjacent_positions(exploration)
 	exploration.set("current_weapon", WEAPON_KNIFE)
 	exploration.set("capanga_hp", 20.0)
@@ -481,6 +526,7 @@ func _test_capanga_defeat(exploration: Node, game_state: Node) -> void:
 	_expect(int(exploration.get("player_hp")) == player_hp_before, "O Capanga morto não deve voltar a atacar.")
 	_expect(is_zero_approx(float(exploration.get("capanga_hp"))), "O Capanga morto não deve regenerar.")
 	_expect(_count_sfx(SFX_COIN) == 1, "Recompensa positiva exibida deve tocar a moeda uma vez.")
+	_expect("NÍVEL 2" in str((exploration.get("status_label") as Label).text), "O status interno da derrota deve preservar o level-up fora do canal de espólio.")
 
 
 func _reset_state(exploration: Node) -> void:

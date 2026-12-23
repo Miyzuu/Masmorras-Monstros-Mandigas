@@ -1,5 +1,7 @@
 extends Control
 
+const SettingsPanelScript = preload("res://scripts/settings_panel.gd")
+
 enum Screen {
 	MAIN,
 	SLOTS,
@@ -35,7 +37,7 @@ const CONTROLS_LEFT := [
 	["M", "alternar visão do mapa"],
 	["Q", "trocar Rifle/Peixeira"],
 	["E", "usar Lapada Seca"],
-	["I", "abrir o inventário"],
+	["I / P", "inventário / loja"],
 ]
 const CONTROLS_RIGHT := [
 	["R", "recarregar o Rifle"],
@@ -53,6 +55,7 @@ var confirmation_action := ""
 var confirmation_slot := 0
 var status_message := ""
 var dragging_audio_setting := ""
+var settings_panel: SettingsPanel
 
 
 func _ready() -> void:
@@ -60,10 +63,16 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	get_viewport().size_changed.connect(queue_redraw)
 	set_process_input(true)
+	settings_panel = SettingsPanelScript.new()
+	settings_panel.name = "SettingsPanel"
+	settings_panel.z_index = 100
+	add_child(settings_panel)
 	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
+	if settings_panel != null and settings_panel.is_panel_open():
+		return
 	if event is InputEventMouseMotion:
 		mouse_position = event.position
 		if not dragging_audio_setting.is_empty():
@@ -141,7 +150,7 @@ func _handle_main_click(click_position: Vector2) -> void:
 		status_message = "Escolha um save existente."
 		_play_ui_click()
 	elif buttons["settings"].has_point(click_position):
-		current_screen = Screen.SETTINGS
+		settings_panel.open_panel()
 		status_message = ""
 		_play_ui_click()
 	elif buttons["exit"].has_point(click_position):

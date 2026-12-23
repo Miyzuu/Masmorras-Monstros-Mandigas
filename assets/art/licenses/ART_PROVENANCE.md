@@ -79,7 +79,7 @@ Esta entrada aplica-se somente aos dois atlas e ao README em `assets/art/ui/hud_
 
 Esta entrada cobre somente `lapada_seca.wav`, `rifle_tiro.wav`, `recarregar.wav`, `corpo_caindo_morte.wav` e `bebendo_pocao.wav` em `assets/art/audio/`. Os cinco MP3 originais permanecem fora do repositório, em `Downloads/`, sem alteração.
 
-- Origem declarada: arquivos fornecidos e explicitamente aprovados pelo usuário para uso no projeto. Não foi apresentada documentação de autoria, licença pública ou autorização de redistribuição pública. O aceite para o projeto não deve ser descrito como CC0, domínio público ou licença open source; confirmar os direitos de publicação antes de distribuir.
+- Origem declarada: arquivos fornecidos para uso no projeto. Em 22/12/2026 o usuário informou que `rifle_tiro.wav` é do Pixabay, com links perdidos: fonte provável, não comprovada (https://pixabay.com/sound-effects/battle-rifle-42734/). Licença não verificada. Não é criação original declarada. Os demais arquivos desta seção seguem sem alteração.
 - Formato final: WAV PCM estéreo, 44.100 Hz, 16-bit, sem compressão. O formato é lido nativamente pelo Godot e evita nova perda com recodificação; o conjunto final ocupa cerca de 1,19 MiB.
 - Tratamento comum: decodificação local pelo Godot, remoção de DC por canal, corte apenas de bordas abaixo do limiar documentado, fade linear de 5 ms nas duas extremidades e escrita PCM. Nenhuma camada, síntese, mudança de pitch, reverberação ou efeito novo foi adicionado.
 
@@ -114,7 +114,7 @@ Esta entrada cobre somente `lapada_seca.wav`, `rifle_tiro.wav`, `recarregar.wav`
 
 Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: cinco substituições (`rifle_tiro.wav`, `lapada_seca.wav`, `recarregar.wav`, `bebendo_pocao.wav` e `peixeira_hit.wav`) e sete inclusões. As versões homônimas documentadas nas seções 6 e 7 permanecem acima somente como histórico e foram superadas pelos hashes desta seção. `critical_hit.wav`, `peixeira_draw.wav`, `corpo_caindo_morte.wav`, `sfx_xp_gain.wav`, a HUD e os demais áudios não foram substituídos.
 
-- Origem declarada: 12 MP3 fornecidos e explicitamente aprovados pelo usuário na pasta `C:\Users\Caio Vilar\Downloads\AUDIOS APROVADOS\`. Os originais foram lidos sem alteração e permanecem fora do repositório.
+- Origem declarada: 12 MP3 em `AUDIOS APROVADOS`. Em 22/12/2026 o usuário informou que `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são do Pixabay, com links perdidos. `rifle_tiro.wav`: fonte provável, não comprovada. `morte_jogador_masmorra.wav`: página, autor e licença não recuperados. Não são criação original.
 - Direitos: não foi apresentada documentação de autoria, licença pública ou autorização de redistribuição pública. O aceite para uso no projeto não deve ser descrito como CC0, domínio público ou licença open source; confirmar os direitos de publicação antes de distribuir.
 - Formato final: WAV PCM estéreo, 44.100 Hz, 16-bit, sem compressão.
 - Tratamento comum: decodificação local pelo Godot; corte somente nas bordas segundo envelope RMS de 10 ms a −60 dBFS, com 10 ms de margem anterior e 30 ms posterior; correção de DC por canal; fades lineares de 5 ms; ajuste de pico por categoria. Não houve mudança de pitch, compressão dinâmica, reverberação, camada, síntese ou recorte interno.
@@ -134,6 +134,8 @@ Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: c
 | `RIFLE ATIRANDO.MP3` | `2e8607065b17a874183cb51cbd6cd658fc60649a10345fadce893f1608e2ce2d` | `rifle_tiro.wav` | 1,855 → 1,807 s | −3,00 / −20,53 dBFS | `332c18abee46d3d62bc996fe9dc994dadad0c8955c7dcfef2c0adc913c84f290` |
 | `VENCEU A MASMORRA (BOSS).mp3` | `045f999424f6352dccb597cb94139a1ad76394f3bb776bc4ae852148febb85aa` | `vitoria_boss_masmorra.wav` | 3,265 → 1,072 s | −4,00 / −15,98 dBFS | `bc9b3530cb7153caf72b8f7d417d5e6b912eb4a294c265d676f9a243026fe1da` |
 
+Nota 22/12/2026: `morte_jogador_masmorra.wav` é do Pixabay, página não recuperada; `rifle_tiro.wav` é do Pixabay, fonte provável, não comprovada.
+
 - Validação técnica da origem: os 12 WAV foram reabertos após a escrita e confirmados como PCM estéreo 44,1 kHz/16-bit. Os picos permanecem abaixo de 0 dBFS, sem amostras saturadas; o DC residual foi relido após o processamento.
 - Validação da integração: os 12 hashes no checkout coincidem com a origem aprovada; o Godot 4.7.2 reimportou os 12 recursos com exit 0. Os métodos e gatilhos foram cobertos pelas suítes de áudio/VFX, combate em tempo real, exploração, inventário/equipamento, masmorra e chefe/arena. A recarga carregada permanece abaixo de 1,5 s.
 - Estado de fechamento: pacote incluído na release local V.0.3.9. `abrir_loja.wav` possui método testável no `AudioManager`, mas não tem gatilho porque não existe fluxo de loja no jogo atual. Sem tag, push, PR, merge, publicação ou deploy.
@@ -145,3 +147,40 @@ Esta entrada registra a versão vigente de 12 arquivos em `assets/art/audio/`: c
 - Validação técnica direta no checkout: WAV PCM estéreo, 44.100 Hz, 16-bit, 0,632426 s, pico −5,24 dBFS, zero amostras saturadas e SHA-256 `d8bdd56779e67479a25023df17a2bc289f13a43402d23374ad88226c1b4d3830`.
 - Integração: nome, caminho, volume e API `play_peixeira_draw` foram preservados. Os gatilhos existentes continuam limitados à troca válida de Rifle para Peixeira em exploração, masmorra e chefe/arena.
 - Estado de fechamento: revisão aprovada manualmente pelo usuário e incluída na release local V.0.3.9, sem tag, push, PR, merge, publicação ou deploy.
+
+## 10. SFX de subida de nível — 14/09/2026 — integrado localmente
+
+- Arquivo: `assets/art/audio/subir_nivel.wav`.
+- Fonte/crédito declarado: “Level Complete”, Universfield, Pixabay Content License.
+- SHA-256: `abe7d776ef0b0e025e2dac85984bbe1f8c2bde5e0253246060e268e2289e0b68`.
+- Integração: reprodução única a −4 dB somente quando um processamento de XP produz pelo menos uma subida real de nível.
+- Estado: aprovado auditivamente pelo usuário e integrado na branch local `feature/xp-level`; sem commit, push, PR, merge, backup ou release.
+
+## 11. SFX vigentes no commit 52dce5b — 17/09/2026 — confirmação de hashes
+
+Esta entrada supersede somente os hashes dos seis arquivos abaixo. As seções
+anteriores permanecem como histórico de versões e tratamentos; créditos,
+aprovações e limitações de licença não são alterados por esta confirmação.
+
+- Origem declarada: arquivos locais fornecidos e aprovados pelo usuário para
+  uso no projeto. Não foi apresentada licença pública ou autorização de
+  redistribuição pública; não atribuir CC0, domínio público ou licença open
+  source por inferência.
+- `rifle_tiro.wav` e `morte_jogador_masmorra.wav` são do Pixabay, conforme o
+  usuário informou em 22/12/2026 (links perdidos); a declaração anterior de
+  criação própria está superada. `rifle_tiro.wav`: fonte provável, não
+  comprovada. `morte_jogador_masmorra.wav`: página, autor e licença não recuperados.
+- Os demais arquivos abaixo são versões aprovadas para uso no projeto; esta
+  entrada não altera a decisão artística nem declara autoria não documentada.
+
+| Arquivo | SHA-256 vigente no checkout |
+|---|---|
+| `bebendo_pocao.wav` | `3fd6badc000cb960dad02c831a9d186f6185fa34405bbf63a0d2acd304b28cd2` |
+| `corpo_caindo_morte.wav` | `17ce5e34723544bbbe0089e36b0024e9149f197bc4cc2feaa65f658bf516834e` |
+| `equipando_armadura.wav` | `a4e6f69397f82d2ccbf2087f21def05bc4364511cf0676b84464c6b6f9c36eb1` |
+| `equipando_rifle.wav` | `da86342dba025c30e856884d933a47bd0ae12ecf8ff7c834b87c38184545ea21` |
+| `peixeira_hit.wav` | `0d7214aee01d10f62bcb8f8a28789a5a57482dcec53be457f752441c4e947df4` |
+| `recarregar.wav` | `2e385c42db3cd56c4562e5f1d13e3012036c97ded5623f8f069820428cad0d3b` |
+
+- Validação: SHA-256 recalculado localmente em 17/09/2026; os seis arquivos
+  estão incluídos no commit local `52dce5b` e não foram publicados.

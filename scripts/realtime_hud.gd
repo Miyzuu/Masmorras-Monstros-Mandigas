@@ -6,6 +6,7 @@ const HUD_CONTENT_ATLAS: Texture2D = preload("res://assets/art/ui/hud_v5/hud_v5_
 
 const DESIGN_CANVAS_SIZE := Vector2(768.0, 512.0)
 const SCREEN_MARGIN := 8.0
+const LOWER_HUD_RECT := Rect2(8.0, 346.0, 752.0, 142.0)
 const MAIN_PANEL_POSITION := Vector2(220.0, 346.0)
 const MAIN_PANEL_SIZE := Vector2(280.0, 142.0)
 const EQUIPMENT_PANEL_POSITION := Vector2(8.0, 346.0)
@@ -23,9 +24,10 @@ const TOP_INFO_SIZE := Vector2(280.0, 72.0)
 const PLACEHOLDER_SLOT_COUNT := 6
 const MEDALLION_PLACEHOLDER := "—"
 const MINIMAP_SIZE := Vector2(128.0, 142.0)
-const COMBAT_NOTICE_SIZE := Vector2(330.0, 50.0)
-const COMBAT_NOTICE_DURATION := 2.5
-const NOTICE_LINE_LENGTH := 43
+const LEVEL_HIGHLIGHT_DURATION := 0.6
+const GOLD_BUTTON_RECT := Rect2(508.0, 444.0, 108.0, 32.0)
+const LEVEL_BUTTON_RECT := Rect2(120.0, 352.0, 96.0, 122.0)
+const XP_TRACK_RECT := Rect2(124.0, 382.0, 10.0, 88.0)
 
 const CHROME_EQUIPMENT_PANEL := Rect2(2.0, 2.0, 58.0, 142.0)
 const CHROME_PORTRAIT_LEVEL_PANEL := Rect2(64.0, 2.0, 108.0, 142.0)
@@ -81,29 +83,51 @@ var stunned := false
 var reloading := false
 var reload_remaining := 0.0
 var reload_duration := 1.5
-var combat_notice := ""
-var combat_notice_remaining := 0.0
+var level_highlight_remaining := 0.0
+var interface_scale := 1.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_to_group("interface_scalable")
+	apply_interface_settings(SaveManager.interface_scale, SaveManager.interface_icons_visible)
+	GameState.level_up.connect(_on_level_up)
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	if combat_notice_remaining <= 0.0:
-		return
-	combat_notice_remaining = maxf(0.0, combat_notice_remaining - maxf(0.0, delta))
-	if combat_notice_remaining <= 0.0:
-		combat_notice = ""
+	var changed := false
+	if level_highlight_remaining > 0.0:
+		level_highlight_remaining = maxf(0.0, level_highlight_remaining - maxf(0.0, delta))
+		changed = true
+	if changed:
+		queue_redraw()
+
+
+func _on_level_up(_levels_gained: int, _new_level: int) -> void:
+	level_highlight_remaining = LEVEL_HIGHLIGHT_DURATION
 	queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
+		_apply_scale_position()
 		queue_redraw()
+
+
+func apply_interface_settings(new_scale: float, _icons_visible: bool) -> void:
+	interface_scale = SaveManager.sanitize_interface_scale(new_scale)
+	scale = Vector2.ONE * interface_scale
+	_apply_scale_position()
+
+
+func _apply_scale_position() -> void:
+	var target_bottom := DESIGN_CANVAS_SIZE.y - 4.0
+	var local_bottom := MAIN_PANEL_POSITION.y + MAIN_PANEL_SIZE.y
+	pivot_offset = Vector2(size.x * 0.5, target_bottom)
+	position = Vector2(0.0, (target_bottom - local_bottom) * interface_scale)
 
 
 func set_hud_state(
@@ -139,13 +163,16 @@ func set_hud_state(
 	queue_redraw()
 
 
-func show_combat_notice(message: String, duration: float = COMBAT_NOTICE_DURATION) -> void:
-	var cleaned_message := message.strip_edges()
-	if cleaned_message.is_empty():
-		return
-	combat_notice = cleaned_message
-	combat_notice_remaining = maxf(0.1, duration)
-	queue_redraw()
+func get_gold_button_rect() -> Rect2:
+	return _scaled_screen_rect(Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size))
+
+
+func get_level_button_rect() -> Rect2:
+	return _scaled_screen_rect(Rect2(_canvas_offset() + LEVEL_BUTTON_RECT.position, LEVEL_BUTTON_RECT.size))
+
+
+func _scaled_screen_rect(rect: Rect2) -> Rect2:
+	return get_global_transform() * rect
 
 
 func _draw() -> void:
@@ -161,7 +188,6 @@ func _draw() -> void:
 	_draw_gold()
 	_draw_static_minimap()
 	_draw_top_info()
-	_draw_combat_notice()
 
 
 func _canvas_offset() -> Vector2:
@@ -173,6 +199,15 @@ func _canvas_offset() -> Vector2:
 
 func _main_panel_rect() -> Rect2:
 	return Rect2(_canvas_offset() + MAIN_PANEL_POSITION, MAIN_PANEL_SIZE)
+
+
+func _lower_hud_rect() -> Rect2:
+	return Rect2(_canvas_offset() + LOWER_HUD_RECT.position, LOWER_HUD_RECT.size)
+
+
+func _top_info_rect() -> Rect2:
+	var screen_position := Vector2(_canvas_offset().x + SCREEN_MARGIN, SCREEN_MARGIN)
+	return Rect2(get_global_transform().affine_inverse() * screen_position, TOP_INFO_SIZE)
 
 
 func _draw_chrome(source_rect: Rect2, destination_rect: Rect2) -> void:
@@ -199,59 +234,34 @@ func _draw_lower_chrome() -> void:
 
 
 func _draw_top_info() -> void:
-	var origin := _canvas_offset()
-	var panel_rect := Rect2(origin + Vector2(SCREEN_MARGIN, SCREEN_MARGIN), TOP_INFO_SIZE)
+	var panel_rect := _top_info_rect()
+	var origin := panel_rect.position
 	_draw_panel_chrome(CHROME_WORLD_INFO, panel_rect)
-	_draw_content(CONTENT_SUN, Rect2(origin + Vector2(36.0, 26.0), CONTENT_SUN.size))
-	_draw_content(CONTENT_CLOCK, Rect2(origin + Vector2(36.0, 50.0), CONTENT_CLOCK.size))
-	_draw_content(CONTENT_REGION, Rect2(origin + Vector2(168.0, 28.0), CONTENT_REGION.size))
-	_draw_left_text(Rect2(origin + Vector2(64.0, 24.0), Vector2(84.0, 20.0)), "CLIMA SECO", 11, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(64.0, 48.0), Vector2(84.0, 20.0)), "HORA 06:00", 11, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(202.0, 23.0), Vector2(70.0, 18.0)), "REGIÃO", 9, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(202.0, 45.0), Vector2(70.0, 18.0)), "SERTÃO", 9, COLOR_TEXT)
-
-
-func _draw_combat_notice() -> void:
-	if combat_notice.is_empty() or combat_notice_remaining <= 0.0:
-		return
-	var notice_width := minf(COMBAT_NOTICE_SIZE.x, size.x - SCREEN_MARGIN * 2.0)
-	var notice_rect := Rect2(
-		_canvas_offset() + Vector2(DESIGN_CANVAS_SIZE.x - notice_width - SCREEN_MARGIN, SCREEN_MARGIN),
-		Vector2(notice_width, COMBAT_NOTICE_SIZE.y)
-	)
-	draw_rect(notice_rect, Color(COLOR_PANEL, 0.94), true)
-	draw_rect(notice_rect, COLOR_BORDER_BRIGHT, false, 2.0)
-	var lines := _wrap_notice(combat_notice)
-	var font := ThemeDB.fallback_font
-	var first_baseline := notice_rect.position.y + (18.0 if lines.size() > 1 else 30.0)
-	for index in range(lines.size()):
-		draw_string(
-			font,
-			Vector2(notice_rect.position.x + 10.0, first_baseline + float(index) * 17.0),
-			lines[index],
-			HORIZONTAL_ALIGNMENT_LEFT,
-			notice_rect.size.x - 20.0,
-			11,
-			COLOR_TEXT
-		)
-
-
-func _wrap_notice(message: String) -> PackedStringArray:
-	if message.length() <= NOTICE_LINE_LENGTH:
-		return PackedStringArray([message])
-	var split_at := message.rfind(" ", NOTICE_LINE_LENGTH)
-	if split_at <= 0:
-		split_at = NOTICE_LINE_LENGTH
-	var first_line := message.left(split_at).strip_edges()
-	var second_line := message.substr(split_at).strip_edges()
-	if second_line.length() > NOTICE_LINE_LENGTH:
-		second_line = second_line.left(NOTICE_LINE_LENGTH - 3).strip_edges() + "..."
-	return PackedStringArray([first_line, second_line])
+	_draw_content(CONTENT_SUN, Rect2(origin + Vector2(28.0, 18.0), CONTENT_SUN.size))
+	_draw_content(CONTENT_CLOCK, Rect2(origin + Vector2(28.0, 42.0), CONTENT_CLOCK.size))
+	_draw_content(CONTENT_REGION, Rect2(origin + Vector2(160.0, 20.0), CONTENT_REGION.size))
+	_draw_left_text(Rect2(origin + Vector2(56.0, 16.0), Vector2(84.0, 20.0)), "CLIMA SECO", 11, COLOR_TEXT)
+	_draw_left_text(Rect2(origin + Vector2(56.0, 40.0), Vector2(84.0, 20.0)), "HORA 06:00", 11, COLOR_TEXT)
+	_draw_left_text(Rect2(origin + Vector2(194.0, 15.0), Vector2(70.0, 18.0)), "REGIÃO", 9, COLOR_TEXT)
+	_draw_left_text(Rect2(origin + Vector2(194.0, 37.0), Vector2(70.0, 18.0)), "SERTÃO", 9, COLOR_TEXT)
 
 
 func _draw_portrait_and_level() -> void:
 	var origin := _canvas_offset()
-	_draw_left_text(Rect2(origin + Vector2(124.0, 360.0), Vector2(84.0, 16.0)), "NÍVEL %s" % MEDALLION_PLACEHOLDER, 11, COLOR_TEXT)
+	var progress: Dictionary = GameState.get_level_progress()
+	var level_text := "NV. %d · MÁX." % int(progress["level"])
+	if not bool(progress["maximum"]):
+		level_text = "NV. %d · %d/%d" % [progress["level"], progress["current"], progress["required"]]
+	var level_color := COLOR_MAGIC if level_highlight_remaining > 0.0 else COLOR_TEXT
+	_draw_left_text(Rect2(origin + Vector2(124.0, 360.0), Vector2(92.0, 16.0)), level_text, 10, level_color)
+	var track := Rect2(origin + XP_TRACK_RECT.position, XP_TRACK_RECT.size)
+	draw_rect(track, COLOR_PANEL_INNER, true)
+	draw_rect(track, COLOR_BORDER_BRIGHT, false, 1.0)
+	var fill_height: float = floor(track.size.y * clampf(float(progress["ratio"]), 0.0, 1.0))
+	if fill_height > 0.0:
+		draw_rect(Rect2(track.position + Vector2(1.0, track.size.y - fill_height), Vector2(track.size.x - 2.0, fill_height - 1.0)), COLOR_MAGIC, true)
+	if GameState.attribute_points_available > 0:
+		_draw_centered_text(Rect2(origin + Vector2(194.0, 356.0), Vector2(18.0, 18.0)), "+", 14, COLOR_MAGIC)
 	_draw_content(CONTENT_PORTRAIT, Rect2(origin + Vector2(142.0, 394.0), CONTENT_PORTRAIT.size))
 
 

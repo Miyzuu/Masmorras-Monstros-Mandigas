@@ -15,6 +15,8 @@ func _run() -> void:
 	_test_inventory_and_potion(game_state)
 	_test_health_potion_audio(game_state)
 	_test_equipment_and_attributes(game_state)
+	_test_progression_attributes(game_state)
+	_test_attribute_ui_flow(game_state)
 	_test_explicit_equipment_audio(game_state)
 	_test_loot(game_state)
 	_test_save_compatibility(game_state)
@@ -59,6 +61,8 @@ func _test_equipment_and_attributes(game_state: Node) -> void:
 	_expect(int(game_state.call("get_rifle_damage", 25)) == 30, "Pontaria deve adicionar 5 ao Rifle.")
 	_expect(int(game_state.call("get_knife_damage", 20)) == 25, "Força deve adicionar 5 à Peixeira.")
 	_expect(is_equal_approx(float(game_state.call("get_player_critical_chance", 0.25)), 0.30), "Pontaria deve adicionar 5 pontos percentuais de crítico.")
+	_expect(is_equal_approx(float(game_state.call("get_player_movement_speed", 140.0)), 145.0), "As botas devem conceder +5 px/s de Movimento.")
+	_expect(is_equal_approx(float(game_state.call("get_dungeon_knife_interval", 0.8)), 0.8), "As botas não devem alterar Velocidade de ataque.")
 	_expect(int(game_state.call("reduce_player_damage", 50)) == 42, "Oito de Defesa devem reduzir 16% de 50.")
 
 	game_state.call("set_player_hp", 110)
@@ -68,6 +72,79 @@ func _test_equipment_and_attributes(game_state: Node) -> void:
 	_expect(int(game_state.get("player_hp")) == 100, "Remover Vigor deve limitar a vida ao novo máximo.")
 	var equipped_again: Dictionary = game_state.call("equip_inventory_item", 0)
 	_expect(bool(equipped_again.get("success", false)), "A armadura guardada deve poder ser reequipada.")
+
+
+func _test_progression_attributes(game_state: Node) -> void:
+	game_state.call("import_save_data", {"experience_total": 880, "attribute_points_available": 6})
+	game_state.call("set_player_hp", 40)
+	for attribute_id in game_state.ATTRIBUTES:
+		_expect(bool(game_state.call("apply_attribute_point", attribute_id).get("success", false)), "Cada um dos cinco atributos deve aceitar um ponto disponível.")
+	_expect(int(game_state.get("attribute_points_available")) == 1, "Cinco atributos devem consumir cinco dos seis pontos máximos.")
+	_expect(int(game_state.call("get_player_max_hp")) == 110 and int(game_state.get("player_hp")) == 50, "Vigor aplicado deve somar 10 à vida máxima e atual.")
+	_expect(int(game_state.call("get_rifle_damage", 25)) == 30, "Pontaria aplicada deve somar 5 ao Rifle.")
+	_expect(is_equal_approx(float(game_state.call("get_player_critical_chance", 0.25)), 0.30), "Pontaria aplicada deve somar 5 pontos percentuais ao crítico.")
+	_expect(int(game_state.call("get_knife_damage", 20)) == 25, "Força aplicada deve somar 5 à Peixeira.")
+	_expect(is_equal_approx(float(game_state.call("get_dungeon_knife_interval", 0.8)), 0.75), "Velocidade aplicada deve reduzir 0,05 s somente do intervalo da Peixeira na masmorra.")
+	_expect(is_equal_approx(float(game_state.call("get_player_movement_speed", 140.0)), 145.0), "Movimento aplicado deve somar 5 px/s.")
+	game_state.call("apply_attribute_point", game_state.ATTRIBUTE_SPEED)
+	_expect(int(game_state.get("attribute_points_available")) == 0, "O sexto ponto deve encerrar o limite do nível 7.")
+	_expect(not bool(game_state.call("apply_attribute_point", game_state.ATTRIBUTE_VIGOR).get("success", true)), "Sem pontos disponíveis, novos investimentos devem ser recusados.")
+	game_state.call("import_save_data", {"experience_total": 880, "attribute_points_available": 6})
+	for _point in range(6):
+		game_state.call("apply_attribute_point", game_state.ATTRIBUTE_SPEED)
+	_expect(is_equal_approx(float(game_state.call("get_dungeon_knife_interval", 0.8)), 0.5), "Seis pontos de Velocidade devem respeitar o piso de 0,50 s.")
+	game_state.call("import_save_data", {"experience_total": 880, "attribute_points_available": 6})
+	for _point in range(6):
+		game_state.call("apply_attribute_point", game_state.ATTRIBUTE_AIM)
+	_expect(is_equal_approx(float(game_state.call("get_player_critical_chance", 0.25)), 0.5), "Pontaria deve respeitar o teto de crítico de 50%.")
+
+
+func _test_attribute_ui_flow(game_state: Node) -> void:
+	game_state.call("import_save_data", {"experience_total": 50, "attribute_points_available": 1})
+	var inventory_ui := load("res://scripts/inventory_ui.gd").new() as Control
+	root.add_child(inventory_ui)
+	inventory_ui.call("configure", Callable(self, "_allow_ui"), false, true, Callable(self, "_level_rect"))
+	var toggle_attributes := InputEventKey.new()
+	toggle_attributes.keycode = KEY_O
+	toggle_attributes.pressed = true
+	inventory_ui.call("_input", toggle_attributes)
+	_expect(bool(inventory_ui.get("attributes_open")), "O deve abrir a página de atributos fora do chefe.")
+	inventory_ui.call("_begin_attribute_confirmation", game_state.ATTRIBUTE_VIGOR)
+	_expect(not bool(inventory_ui.get("confirmation_accept_selected")), "A confirmação deve iniciar em Cancelar.")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	inventory_ui.call("_handle_attributes_key", enter)
+	_expect(int(game_state.get("attribute_points_available")) == 1, "Enter no padrão Cancelar não deve gastar ponto.")
+	inventory_ui.call("_begin_attribute_confirmation", game_state.ATTRIBUTE_VIGOR)
+	inventory_ui.set("confirmation_accept_selected", true)
+	inventory_ui.call("_handle_attributes_key", enter)
+	_expect(int(game_state.get("attribute_points_available")) == 0, "Confirmar deve gastar exatamente um ponto.")
+	inventory_ui.call("_input", toggle_attributes)
+	_expect(not bool(inventory_ui.call("is_inventory_open")), "Fechar uma abertura direta deve retornar ao jogo.")
+	inventory_ui.call("open_inventory")
+	inventory_ui.call("_input", toggle_attributes)
+	inventory_ui.call("_input", toggle_attributes)
+	_expect(bool(inventory_ui.call("is_inventory_open")) and not bool(inventory_ui.get("attributes_open")), "Fechar Atributos aberto pelo Inventário deve voltar ao Inventário.")
+	inventory_ui.call("close_inventory")
+	var level_click := InputEventMouseButton.new()
+	level_click.button_index = MOUSE_BUTTON_LEFT
+	level_click.pressed = true
+	level_click.position = Vector2(12.0, 12.0)
+	inventory_ui.call("_input", level_click)
+	_expect(bool(inventory_ui.get("attributes_open")), "Clicar no módulo de nível deve abrir a mesma página de atributos.")
+	inventory_ui.call("_input", toggle_attributes)
+	inventory_ui.call("configure", Callable(self, "_allow_ui"), false, false)
+	inventory_ui.call("_input", toggle_attributes)
+	_expect(not bool(inventory_ui.get("attributes_open")), "A página deve permanecer indisponível no chefe.")
+	inventory_ui.free()
+
+
+func _allow_ui() -> bool:
+	return true
+
+
+func _level_rect() -> Rect2:
+	return Rect2(0.0, 0.0, 24.0, 24.0)
 
 
 func _test_health_potion_audio(game_state: Node) -> void:

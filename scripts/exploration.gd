@@ -16,7 +16,7 @@ const CAPANGA_PATROL_SPEED := 70.0
 const CAPANGA_CHASE_SPEED := 150.0
 const CAPANGA_DETECTION_RANGE := 6
 const CAPANGA_DISENGAGE_RANGE := 10
-const CAPANGA_ATTACK_RANGE := 1
+const CAPANGA_ATTACK_RANGE := 2
 const CAPANGA_ATTACK_INTERVAL := 1.5
 const CAPANGA_BASIC_DAMAGE := 15
 const CAPANGA_HEAVY_DAMAGE := 30
@@ -63,8 +63,10 @@ var door_contact_latched := false
 
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const InventoryUIScript = preload("res://scripts/inventory_ui.gd")
+const ShopUIScript = preload("res://scripts/shop_ui.gd")
 const ItemVisualsScript = preload("res://scripts/item_visuals.gd")
 const GodModePanelScript = preload("res://scripts/god_mode_panel.gd")
+const TutorialOverlayScript = preload("res://scripts/tutorial_overlay.gd")
 
 enum Weapon {
 	RIFLE,
@@ -85,14 +87,34 @@ const PLAYER_COLLISION_STEP := 4.0
 const MOVEMENT_EPSILON := 0.001
 const PLAYER_FOOTPRINT_RADIUS := Vector2(7.0, 3.0)
 const PLAYER_PATH_REPLAN_INTERVAL := 0.15
-const CLOSE_ZOOM := Vector2(1.45, 1.45)
+const CLOSE_ZOOM := Vector2(1.25, 1.25)
+const MIN_CAMERA_ZOOM := 0.85
+const MAX_CAMERA_ZOOM := 1.25
+const CAMERA_ZOOM_STEP := 0.05
+const CAMERA_ZOOM_TIME := 0.12
 const CAMERA_FOLLOW_SPEED := 8.0
 const CAMERA_TRANSITION_TIME := 0.28
 const FADE_DURATION := 0.5
 const TITLE_MENU_SCENE := "res://scenes/title_menu.tscn"
 const CHARACTER_ATLAS: Texture2D = preload("res://assets/art/characters/animations/personagens_completo_se_animacoes_640x256_16c.png")
+const PLAYER_KNIFE_ATLAS: Texture2D = preload("res://assets/art/characters/animations/heroi_peixeira_walk_8dir_8f_128.png")
+const PLAYER_RIFLE_TEXTURES := {
+	"N": preload("res://assets/art/characters/directional/rifle/heroi_rifle_N_128.png"),
+	"NE": preload("res://assets/art/characters/directional/rifle/heroi_rifle_NE_128.png"),
+	"E": preload("res://assets/art/characters/directional/rifle/heroi_rifle_E_128.png"),
+	"SE": preload("res://assets/art/characters/directional/rifle/heroi_rifle_SE_128.png"),
+	"S": preload("res://assets/art/characters/directional/rifle/heroi_rifle_S_128.png"),
+	"SW": preload("res://assets/art/characters/directional/rifle/heroi_rifle_SW_128.png"),
+	"W": preload("res://assets/art/characters/directional/rifle/heroi_rifle_W_128.png"),
+	"NW": preload("res://assets/art/characters/directional/rifle/heroi_rifle_NW_128.png"),
+}
+const PLAYER_DIRECTION_KEYS := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
+const PLAYER_KNIFE_DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+const DEFAULT_PLAYER_DIRECTION := "SE"
 const CHARACTER_FRAME_SIZE := Vector2(64.0, 64.0)
 const CHARACTER_FOOT_ANCHOR := Vector2(32.0, 60.0)
+const PLAYER_KNIFE_SOURCE_FRAME_SIZE := Vector2(128.0, 128.0)
+const PLAYER_KNIFE_SOURCE_FOOT_ANCHOR := Vector2(64.0, 120.0)
 const CHARACTER_ATLAS_COLUMNS := 10
 const CHARACTER_ATLAS_ROWS := 4
 const PLAYER_RIFLE_ROW := 0
@@ -106,6 +128,9 @@ const IDLE_FPS := 4.0
 const WALK_FIRST_COLUMN := 4
 const WALK_FRAME_COUNT := 6
 const WALK_FPS := 10.0
+const PLAYER_KNIFE_FRAME_COUNT := 8
+const PLAYER_KNIFE_WALK_FPS := 10.0
+const PLAYER_KNIFE_IDLE_FRAME := 2
 const STEP_DISTANCE := 42.0
 
 const RIFLE_STARTING_AMMO := 5
@@ -168,13 +193,18 @@ var step_distance_accumulator := 0.0
 var player_animation_state := ANIMATION_IDLE
 var player_animation_frame := 0
 var player_animation_elapsed := 0.0
+var player_facing_direction := DEFAULT_PLAYER_DIRECTION
+var player_knife_frame := PLAYER_KNIFE_IDLE_FRAME
+var player_knife_elapsed := float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
 var capanga_animation_state := ANIMATION_IDLE
 var capanga_animation_frame := 0
 var capanga_animation_elapsed := 0.0
 var overview_enabled := false
 var camera_transitioning := false
 var camera_tween: Tween
+var zoom_tween: Tween
 var fade_tween: Tween
+var user_zoom_level := MAX_CAMERA_ZOOM
 
 var player_hp: int:
 	get:
@@ -226,7 +256,9 @@ var combat_popups: Array[Dictionary] = []
 var scene_transitioning := false
 var pause_menu
 var inventory_ui: InventoryUI
+var shop_ui: ShopUI
 var god_mode_panel
+var tutorial_overlay: TutorialOverlay
 var ground_drops: Array[Dictionary] = []
 
 
@@ -302,8 +334,37 @@ func _setup_inventory_ui() -> void:
 	inventory_ui = InventoryUIScript.new()
 	inventory_ui.name = "InventoryUI"
 	inventory_layer.add_child(inventory_ui)
-	inventory_ui.configure(Callable(self, "_can_open_inventory"))
+	inventory_ui.configure(
+		Callable(self, "_can_open_inventory"),
+		false,
+		true,
+		Callable(realtime_hud, "get_level_button_rect")
+	)
 	inventory_ui.inventory_changed.connect(_on_inventory_action)
+	inventory_ui.progression_changed.connect(_on_inventory_action)
+
+
+func _setup_shop_ui() -> void:
+	var shop_layer := CanvasLayer.new()
+	shop_layer.name = "ShopLayer"
+	shop_layer.layer = 220
+	add_child(shop_layer)
+	shop_ui = ShopUIScript.new()
+	shop_ui.name = "ShopUI"
+	shop_layer.add_child(shop_ui)
+	shop_ui.configure(Callable(self, "_can_open_shop"), Callable(realtime_hud, "get_gold_button_rect"))
+	shop_ui.shop_changed.connect(_on_shop_action)
+
+
+func _setup_tutorial() -> void:
+	var tutorial_layer := CanvasLayer.new()
+	tutorial_layer.name = "TutorialLayer"
+	tutorial_layer.layer = 180
+	add_child(tutorial_layer)
+	tutorial_overlay = TutorialOverlayScript.new()
+	tutorial_overlay.name = "TutorialOverlay"
+	tutorial_layer.add_child(tutorial_overlay)
+	tutorial_overlay.set_context("exploration", Callable(self, "_can_zoom_camera"))
 
 
 func _can_open_pause_menu() -> bool:
@@ -311,6 +372,7 @@ func _can_open_pause_menu() -> bool:
 		not scene_transitioning
 		and not _is_prompt_blocking()
 		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (shop_ui == null or not shop_ui.is_shop_open())
 	)
 
 
@@ -319,11 +381,29 @@ func _can_open_inventory() -> bool:
 		not scene_transitioning
 		and not _is_prompt_blocking()
 		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (shop_ui == null or not shop_ui.is_shop_open())
+	)
+
+
+func _can_open_shop() -> bool:
+	return (
+		not scene_transitioning
+		and not overview_enabled
+		and not _is_prompt_blocking()
+		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (god_mode_panel == null or not god_mode_panel.is_panel_open())
 	)
 
 
 func _on_inventory_action(_message: String) -> void:
 	_retry_ground_drops()
+	SaveManager.save_active_slot()
+	_update_hud()
+	queue_redraw()
+
+
+func _on_shop_action(_message: String) -> void:
 	SaveManager.save_active_slot()
 	_update_hud()
 	queue_redraw()
@@ -335,7 +415,12 @@ func _return_to_title_menu() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_prompt_blocking() or scene_transitioning or (god_mode_panel != null and god_mode_panel.is_panel_open()):
+	if (
+		_is_prompt_blocking()
+		or scene_transitioning
+		or (shop_ui != null and shop_ui.is_shop_open())
+		or (god_mode_panel != null and god_mode_panel.is_panel_open())
+	):
 		return
 
 	_advance_realtime(delta)
@@ -396,16 +481,55 @@ func _advance_timers(delta: float) -> void:
 
 
 func _update_player_animation(delta: float, previous_position: Vector2) -> void:
+	var movement := player_anchor.position - previous_position
+	player_facing_direction = _direction_from_vector(movement, player_facing_direction)
+	_update_player_knife_animation(delta, not movement.is_zero_approx())
 	var result := _next_character_animation(
 		player_animation_state,
 		player_animation_frame,
 		player_animation_elapsed,
-		not player_anchor.position.is_equal_approx(previous_position),
+		not movement.is_zero_approx(),
 		delta
 	)
 	player_animation_state = int(result["state"])
 	player_animation_frame = int(result["frame"])
 	player_animation_elapsed = float(result["elapsed"])
+
+
+func _update_player_knife_animation(delta: float, moved: bool) -> void:
+	if not moved:
+		player_knife_frame = PLAYER_KNIFE_IDLE_FRAME
+		player_knife_elapsed = float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
+		return
+	var cycle_duration := float(PLAYER_KNIFE_FRAME_COUNT) / PLAYER_KNIFE_WALK_FPS
+	player_knife_elapsed = fmod(player_knife_elapsed + maxf(0.0, delta), cycle_duration)
+	player_knife_frame = floori(player_knife_elapsed * PLAYER_KNIFE_WALK_FPS) % PLAYER_KNIFE_FRAME_COUNT
+
+
+func _direction_from_vector(movement: Vector2, current_direction := DEFAULT_PLAYER_DIRECTION) -> String:
+	if movement.is_zero_approx():
+		return current_direction
+	var octant := posmod(roundi(movement.angle() / (PI * 0.25)), PLAYER_DIRECTION_KEYS.size())
+	return String(PLAYER_DIRECTION_KEYS[octant])
+
+
+func _player_rifle_texture() -> Texture2D:
+	return PLAYER_RIFLE_TEXTURES.get(
+		player_facing_direction,
+		PLAYER_RIFLE_TEXTURES[DEFAULT_PLAYER_DIRECTION]
+	) as Texture2D
+
+
+func _player_knife_region(direction := player_facing_direction, frame := player_knife_frame) -> Rect2:
+	var row := PLAYER_KNIFE_DIRECTIONS.find(direction)
+	if row < 0:
+		row = PLAYER_KNIFE_DIRECTIONS.find(DEFAULT_PLAYER_DIRECTION)
+	return Rect2(
+		float(posmod(frame, PLAYER_KNIFE_FRAME_COUNT)) * PLAYER_KNIFE_SOURCE_FRAME_SIZE.x,
+		float(row) * PLAYER_KNIFE_SOURCE_FRAME_SIZE.y,
+		PLAYER_KNIFE_SOURCE_FRAME_SIZE.x,
+		PLAYER_KNIFE_SOURCE_FRAME_SIZE.y
+	)
 
 
 func _update_capanga_animation(delta: float, previous_position: Vector2) -> void:
@@ -455,6 +579,8 @@ func _reset_character_animations_to_idle() -> void:
 	player_animation_state = ANIMATION_IDLE
 	player_animation_frame = 0
 	player_animation_elapsed = 0.0
+	player_knife_frame = PLAYER_KNIFE_IDLE_FRAME
+	player_knife_elapsed = float(PLAYER_KNIFE_IDLE_FRAME) / PLAYER_KNIFE_WALK_FPS
 	capanga_animation_state = ANIMATION_IDLE
 	capanga_animation_frame = 0
 	capanga_animation_elapsed = 0.0
@@ -494,6 +620,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_change_camera_zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			if stun_remaining > 0.0:
 				_update_combat_status("Atordoado — aguarde 0,7 s.")
@@ -681,10 +811,16 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 	return true
 
 
-func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true) -> void:
+func _damage_capanga(
+	amount: int,
+	critical: bool,
+	play_impact_audio: bool = true,
+	instant_kill: bool = false
+) -> void:
 	if not capanga_active:
 		return
-	capanga_hp = maxf(0.0, capanga_hp - float(amount))
+	var applied_damage := ceili(capanga_hp) if instant_kill else GameState.reduce_enemy_damage(amount)
+	capanga_hp = maxf(0.0, capanga_hp - float(applied_damage))
 	capanga_hit_flash_remaining = HIT_FLASH_DURATION
 	_update_hit_flash_overlays()
 	if play_impact_audio:
@@ -694,7 +830,7 @@ func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true
 	if critical:
 		_trigger_screenshake(0.5)
 	_spawn_popup(
-		str(amount),
+		str(applied_damage),
 		capanga_anchor.position,
 		COLOR_CRITICAL_DAMAGE if critical else COLOR_NORMAL_DAMAGE,
 		22 if critical else 15,
@@ -705,7 +841,7 @@ func _damage_capanga(amount: int, critical: bool, play_impact_audio: bool = true
 		return
 
 	_set_capanga_state(EnemyState.CHASE)
-	var result := "CRÍTICO: %d" % amount if critical else "Dano causado: %d" % amount
+	var result := "CRÍTICO: %d" % applied_damage if critical else "Dano causado: %d" % applied_damage
 	if current_weapon == Weapon.RIFLE:
 		result += " — %d bala(s)." % rifle_ammo
 	_update_combat_status(result)
@@ -719,8 +855,11 @@ func _defeat_capanga() -> void:
 	capanga_path.clear()
 	heavy_warning_active = false
 	heavy_warning_remaining = 0.0
-	_grant_common_enemy_loot(GameState.ITEM_ARMOR_CHEST, capanga_anchor.position)
 	_on_enemy_defeated()
+	var progression_result := GameState.grant_progression_xp(GameState.XP_SOURCE_EXTERIOR_CAPANGA)
+	if bool(progression_result.get("success", false)):
+		_grant_common_enemy_loot(GameState.ITEM_ARMOR_CHEST, capanga_anchor.position)
+	_show_progression_result(progression_result)
 	SaveManager.save_active_slot()
 	_update_hud()
 	queue_redraw()
@@ -730,7 +869,7 @@ func _grant_common_enemy_loot(armor_item_id: String, drop_position: Vector2) -> 
 	var loot := GameState.generate_common_enemy_loot(armor_item_id)
 	var gold_reward := int(loot.get("gold", 0))
 	if inventory_ui != null and gold_reward > 0:
-		inventory_ui.show_notification(
+		inventory_ui.show_reward_notification(
 			"+%d moedas" % gold_reward,
 			GameState.ITEM_COIN
 		)
@@ -760,8 +899,8 @@ func _collect_or_drop_item(
 
 	if accepted:
 		if inventory_ui != null:
-			inventory_ui.show_notification(
-				("Equipado: " if equipped else "Coletado: ") + GameState.get_item_name(item_id),
+			inventory_ui.show_reward_notification(
+				"%s ×1" % GameState.get_item_name(item_id),
 				item_id
 			)
 		return true
@@ -771,11 +910,6 @@ func _collect_or_drop_item(
 			"position": drop_position,
 			"remaining": GameState.GROUND_DROP_LIFETIME,
 		})
-		if inventory_ui != null:
-			inventory_ui.show_notification(
-				"Inventário cheio — no chão por 120 s",
-				item_id
-			)
 	return false
 
 
@@ -801,7 +935,7 @@ func _advance_ground_drops(delta: float) -> void:
 
 
 func _damage_player(amount: int) -> bool:
-	var reduced_damage := GameState.reduce_player_damage(amount)
+	var reduced_damage := GameState.reduce_player_damage(GameState.get_enemy_damage(amount))
 	last_player_damage_taken = reduced_damage
 	player_hp = maxi(0, player_hp - reduced_damage)
 	damage_border_remaining = DAMAGE_BORDER_DURATION
@@ -825,7 +959,7 @@ func _advance_capanga_ai(delta: float) -> void:
 	match capanga_state:
 		EnemyState.PATROL:
 			if CAPANGA_REGEN_PER_SECOND > 0.0:
-				capanga_hp = minf(CAPANGA_MAX_HP, capanga_hp + CAPANGA_REGEN_PER_SECOND * delta)
+				capanga_hp = minf(float(GameState.get_enemy_max_hp(CAPANGA_MAX_HP)), capanga_hp + CAPANGA_REGEN_PER_SECOND * delta)
 			if distance <= CAPANGA_DETECTION_RANGE:
 				_set_capanga_state(EnemyState.CHASE)
 				return
@@ -835,8 +969,11 @@ func _advance_capanga_ai(delta: float) -> void:
 				capanga_return_target_index = _nearest_capanga_patrol_index()
 				_set_capanga_state(EnemyState.RETURN)
 				return
-			if distance > CAPANGA_ATTACK_RANGE:
+			if not _capanga_can_attack_player():
 				_move_capanga_toward(_world_to_cell(player_anchor.position), CAPANGA_CHASE_SPEED, delta)
+			else:
+				capanga_path.clear()
+				capanga_path_index = 0
 		EnemyState.RETURN:
 			var return_cell := _capanga_patrol_cell(capanga_return_target_index)
 			_move_capanga_toward(return_cell, CAPANGA_PATROL_SPEED, delta)
@@ -940,10 +1077,12 @@ func _advance_capanga_attack(delta: float) -> void:
 
 
 func _capanga_can_attack_player() -> bool:
-	return _tile_distance_between_positions(
-		capanga_anchor.position,
-		player_anchor.position
-	) <= CAPANGA_ATTACK_RANGE
+	var capanga_cell := _world_to_cell(capanga_anchor.position)
+	var player_cell := _world_to_cell(player_anchor.position)
+	if _tile_distance_between_positions(capanga_anchor.position, player_anchor.position) > CAPANGA_ATTACK_RANGE:
+		return false
+	var attack_path := astar.get_id_path(capanga_cell, player_cell)
+	return not attack_path.is_empty() and attack_path.size() - 1 <= CAPANGA_ATTACK_RANGE
 
 
 func _nearest_capanga_patrol_index() -> int:
@@ -1072,7 +1211,7 @@ func _move_player_with_input(delta: float, raw_input: Vector2) -> bool:
 		_update_status("Rota cancelada.")
 
 	var direction := raw_input.normalized()
-	var remaining_distance := PLAYER_SPEED * delta
+	var remaining_distance := GameState.get_player_movement_speed(PLAYER_SPEED) * delta
 	var moved_distance := 0.0
 	while remaining_distance > MOVEMENT_EPSILON:
 		var step_length := minf(PLAYER_COLLISION_STEP, remaining_distance)
@@ -1113,17 +1252,20 @@ func _resolve_player_motion(motion: Vector2) -> Vector2:
 func _is_walkable_player_position(world_position: Vector2) -> bool:
 	var origin_cell := _world_to_cell(player_anchor.position)
 	var cell := _world_to_cell(world_position)
-	if not _is_walkable_player_footprint(world_position):
+	var escaping_capanga := capanga_active and world_position.distance_squared_to(
+		capanga_anchor.position
+	) > player_anchor.position.distance_squared_to(capanga_anchor.position)
+	if not _is_walkable_player_footprint(world_position, escaping_capanga):
 		return false
 	if cell.x != origin_cell.x and cell.y != origin_cell.y:
-		if not _is_walkable_player_cell(Vector2i(cell.x, origin_cell.y)):
+		if not _is_walkable_player_cell(Vector2i(cell.x, origin_cell.y), escaping_capanga):
 			return false
-		if not _is_walkable_player_cell(Vector2i(origin_cell.x, cell.y)):
+		if not _is_walkable_player_cell(Vector2i(origin_cell.x, cell.y), escaping_capanga):
 			return false
 	return true
 
 
-func _is_walkable_player_footprint(world_position: Vector2) -> bool:
+func _is_walkable_player_footprint(world_position: Vector2, allow_capanga_overlap := false) -> bool:
 	var samples := [
 		world_position,
 		world_position + Vector2(PLAYER_FOOTPRINT_RADIUS.x, 0.0),
@@ -1136,15 +1278,15 @@ func _is_walkable_player_footprint(world_position: Vector2) -> bool:
 		world_position - PLAYER_FOOTPRINT_RADIUS,
 	]
 	for sample in samples:
-		if not _is_walkable_player_cell(_world_to_cell(sample)):
+		if not _is_walkable_player_cell(_world_to_cell(sample), allow_capanga_overlap):
 			return false
 	return true
 
 
-func _is_walkable_player_cell(cell: Vector2i) -> bool:
+func _is_walkable_player_cell(cell: Vector2i, allow_capanga_overlap := false) -> bool:
 	if not astar.is_in_boundsv(cell) or astar.is_point_solid(cell):
 		return false
-	return not capanga_active or cell != _world_to_cell(capanga_anchor.position)
+	return allow_capanga_overlap or not capanga_active or cell != _world_to_cell(capanga_anchor.position)
 
 
 func _move_player_along_path(delta: float) -> void:
@@ -1158,7 +1300,7 @@ func _move_player_along_path(delta: float) -> void:
 			_wait_for_player_path()
 			return
 
-	var remaining_distance := PLAYER_SPEED * delta
+	var remaining_distance := GameState.get_player_movement_speed(PLAYER_SPEED) * delta
 	var moved_distance := 0.0
 	var rebuilt_this_frame := false
 	while remaining_distance > MOVEMENT_EPSILON and has_destination:
@@ -1231,13 +1373,20 @@ func _restart_one_shot_particles(particles: CPUParticles2D) -> void:
 
 func _update_hit_flash_overlays() -> void:
 	var player_row := PLAYER_KNIFE_ROW if current_weapon == Weapon.KNIFE else PLAYER_RIFLE_ROW
-	_update_hit_flash_overlay(
-		player_hit_flash,
-		player_row,
-		player_animation_state,
-		player_animation_frame,
-		player_hit_flash_remaining
-	)
+	if current_weapon == Weapon.RIFLE and player_hit_flash != null:
+		player_hit_flash.visible = false
+	else:
+		_update_hit_flash_overlay(
+			player_hit_flash,
+			player_row,
+			player_animation_state,
+			player_animation_frame,
+			player_hit_flash_remaining
+		)
+		player_hit_flash.texture = PLAYER_KNIFE_ATLAS
+		player_hit_flash.region_rect = _player_knife_region()
+		player_hit_flash.scale = Vector2(0.5, 0.5)
+		player_hit_flash.offset = -PLAYER_KNIFE_SOURCE_FOOT_ANCHOR
 	_update_hit_flash_overlay(
 		capanga_hit_flash,
 		CAPANGA_ATLAS_ROW,
@@ -1322,9 +1471,9 @@ func _toggle_overview() -> void:
 		camera_tween.kill()
 
 	var target_position := player_anchor.position
-	var target_zoom := CLOSE_ZOOM
+	var target_zoom := Vector2.ONE * user_zoom_level
 	if _should_clamp_follow_camera():
-		target_position = _clamp_camera_position(player_anchor.position, CLOSE_ZOOM)
+		target_position = _clamp_camera_position(player_anchor.position, target_zoom)
 	if overview_enabled:
 		target_position = _map_bounds().get_center()
 		var viewport_size := get_viewport_rect().size
@@ -1340,8 +1489,43 @@ func _toggle_overview() -> void:
 	_update_status("Visão geral ativada." if overview_enabled else "Câmera acompanhando o Cangaceiro.")
 
 
+func _change_camera_zoom(direction: int) -> bool:
+	if overview_enabled or camera_transitioning or direction == 0 or not _can_zoom_camera():
+		return false
+	user_zoom_level = clampf(user_zoom_level + float(direction) * CAMERA_ZOOM_STEP, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
+	SaveManager.set_camera_zoom(SaveManager.CHECKPOINT_EXPLORATION, user_zoom_level)
+	if zoom_tween != null and zoom_tween.is_valid():
+		zoom_tween.kill()
+	var target_zoom := Vector2.ONE * user_zoom_level
+	zoom_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	zoom_tween.tween_property(camera, "zoom", target_zoom, CAMERA_ZOOM_TIME)
+	camera.position = _clamp_camera_position(camera.position, target_zoom)
+	return true
+
+
+func _can_zoom_camera() -> bool:
+	return (
+		not scene_transitioning
+		and not _is_prompt_blocking()
+		and (pause_menu == null or not pause_menu.is_menu_open())
+		and (inventory_ui == null or not inventory_ui.is_inventory_open())
+		and (shop_ui == null or not shop_ui.is_shop_open())
+		and (god_mode_panel == null or not god_mode_panel.is_panel_open())
+	)
+
+
 func _on_camera_transition_finished() -> void:
 	camera_transitioning = false
+
+
+func apply_camera_settings() -> void:
+	user_zoom_level = clampf(SaveManager.get_camera_zoom(SaveManager.CHECKPOINT_EXPLORATION), MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM)
+	if overview_enabled:
+		return
+	if zoom_tween != null and zoom_tween.is_valid():
+		zoom_tween.kill()
+	camera.zoom = Vector2.ONE * user_zoom_level
+	camera.position = _clamp_camera_position(camera.position, camera.zoom)
 
 
 func _nearest_walkable_cell(world_position: Vector2) -> Vector2i:
@@ -1424,6 +1608,33 @@ func _spawn_popup(
 	})
 
 
+func _show_progression_result(result: Dictionary) -> void:
+	var granted_xp := int(result.get("granted_xp", 0))
+	if granted_xp <= 0:
+		return
+	_spawn_or_merge_xp_popup(granted_xp)
+	var levels_gained := int(result.get("levels_gained", 0))
+	if levels_gained > 0:
+		_update_combat_status("NÍVEL %d · +%d %s · VIDA RESTAURADA" % [
+			int(result.get("new_level", GameState.get_level())),
+			levels_gained,
+			"PONTO" if levels_gained == 1 else "PONTOS",
+		])
+
+
+func _spawn_or_merge_xp_popup(amount: int) -> void:
+	for index in range(combat_popups.size() - 1, -1, -1):
+		var popup := combat_popups[index]
+		if int(popup.get("xp_amount", 0)) <= 0 or float(popup.get("elapsed", 1.0)) > 0.35:
+			continue
+		popup["xp_amount"] = int(popup["xp_amount"]) + amount
+		popup["text"] = "+%d XP" % int(popup["xp_amount"])
+		combat_popups[index] = popup
+		return
+	_spawn_popup("+%d XP" % amount, player_anchor.position, COLOR_MAGIC, 16, true, 0.75)
+	combat_popups[-1]["xp_amount"] = amount
+
+
 func _attempt_lapada_seca() -> bool:
 	if not capanga_active or stun_remaining > 0.0 or scene_transitioning:
 		return false
@@ -1450,7 +1661,7 @@ func _attempt_lapada_seca() -> bool:
 	_play_audio("lapada_seca")
 	_trigger_screenshake(0.85)
 	_spawn_popup("LAPADA SECA!", capanga_anchor.position, COLOR_MAGIC, 22, true, 1.2)
-	_damage_capanga(ceili(capanga_hp), true, false)
+	_damage_capanga(ceili(capanga_hp), true, false, true)
 	_update_combat_status("LAPADA SECA — %s foi eliminado." % CAPANGA_NAME)
 	_update_hud()
 	return true
@@ -1463,8 +1674,6 @@ func _update_status(message: String) -> void:
 
 func _update_combat_status(message: String) -> void:
 	_update_status(message)
-	if realtime_hud != null:
-		realtime_hud.show_combat_notice(message)
 
 
 func _update_hud() -> void:
@@ -1583,20 +1792,27 @@ func _character_sprite_region(row: int, animation_state: int, animation_frame: i
 func _draw_player() -> void:
 	var position := player_anchor.position
 	draw_circle(position + Vector2(0.0, 7.0), 9.0, Color(0.08, 0.05, 0.03, 0.35))
-	var player_row := PLAYER_KNIFE_ROW if current_weapon == Weapon.KNIFE else PLAYER_RIFLE_ROW
-	draw_texture_rect_region(
-		CHARACTER_ATLAS,
-		_character_draw_rect(position),
-		_character_sprite_region(player_row, player_animation_state, player_animation_frame),
-		_player_draw_modulate()
-	)
+	if current_weapon == Weapon.RIFLE:
+		draw_texture_rect(
+			_player_rifle_texture(),
+			_character_draw_rect(position),
+			false,
+			_player_draw_modulate()
+		)
+	else:
+		draw_texture_rect_region(
+			PLAYER_KNIFE_ATLAS,
+			_character_draw_rect(position),
+			_player_knife_region(),
+			_player_draw_modulate()
+		)
 	if heavy_warning_active:
 		var font := ThemeDB.fallback_font
 		draw_string(font, position + Vector2(-20.0, -58.0), "!", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 28, COLOR_ALERT)
 
 
 func _player_draw_modulate() -> Color:
-	if player_hit_flash != null:
+	if player_hit_flash != null and current_weapon == Weapon.KNIFE:
 		return Color.WHITE
 	return Color("ffd8d0") if player_hit_flash_remaining > 0.0 else Color.WHITE
 
@@ -1623,6 +1839,8 @@ func _ready() -> void:
 	dungeon_no_button = $DialogLayer/DungeonPrompt/Dialog/NoButton
 	_setup_pause_menu()
 	_setup_inventory_ui()
+	_setup_shop_ui()
+	_setup_tutorial()
 	_setup_pathfinding()
 	var start_position := _cell_to_world(PLAYER_START)
 	var returned_from_combat: bool = GameState.returning_from_combat
@@ -1630,11 +1848,12 @@ func _ready() -> void:
 	var returned_to_exploration := returned_from_combat or returned_from_dungeon
 	player_anchor.position = GameState.consume_return_position(start_position)
 	capanga_anchor.position = _cell_to_world(CAPANGA_PATROL_CELLS[0])
-	capanga_active = returned_to_exploration or not GameState.is_encounter_defeated(CAPANGA_ID)
-	capanga_hp = CAPANGA_MAX_HP
+	capanga_active = not GameState.has_xp_rewarded(GameState.XP_SOURCE_EXTERIOR_CAPANGA)
+	capanga_hp = float(GameState.get_enemy_max_hp(CAPANGA_MAX_HP))
 	capanga_attack_cooldown = CAPANGA_ATTACK_INTERVAL
 	door_contact_latched = returned_from_dungeon
-	camera.zoom = CLOSE_ZOOM
+	add_to_group("camera_settings")
+	apply_camera_settings()
 	camera.position = _clamp_camera_position(player_anchor.position, camera.zoom)
 	_place_version_label()
 	dungeon_prompt.visible = false
@@ -1846,6 +2065,7 @@ func _draw() -> void:
 	_draw_route_preview()
 	_draw_destination()
 	_draw_depth_sorted_world()
+	_draw_enemy_indicator()
 	_draw_ground_drops()
 	_draw_combat_popups()
 
@@ -1988,8 +2208,44 @@ func _draw_capanga() -> void:
 		Color.WHITE
 	)
 
-	var health_rect := Rect2(position + Vector2(-18.0, -58.0), Vector2(36.0, 5.0))
+
+func _draw_enemy_indicator() -> void:
+	if not _should_draw_enemy_indicator():
+		return
+	var position := capanga_anchor.position.round()
+	var indicator_rect := _resolve_enemy_indicator_rect(position, -80.0, [])
+	var font := ThemeDB.fallback_font
+	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 8.0), "NV. %d" % GameState.get_enemy_display_level(), 8)
+	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 18.0), CAPANGA_NAME.to_upper(), 9)
+	var health_rect := Rect2(indicator_rect.position + Vector2(62.0, 22.0), Vector2(36.0, 5.0))
 	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
-	var health_width := health_rect.size.x * capanga_hp / CAPANGA_MAX_HP
+	var health_width := health_rect.size.x * clampf(capanga_hp / float(GameState.get_enemy_max_hp(CAPANGA_MAX_HP)), 0.0, 1.0)
 	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_ENEMY_HEALTH, true)
 	draw_rect(health_rect, COLOR_VOID, false, 1.0)
+
+
+func _should_draw_enemy_indicator() -> bool:
+	if not capanga_active:
+		return false
+	var screen_position := get_global_transform_with_canvas() * capanga_anchor.position
+	return Rect2(Vector2.ZERO, get_viewport_rect().size).has_point(screen_position)
+
+
+func _resolve_enemy_indicator_rect(position: Vector2, top_offset: float, occupied: Array[Rect2]) -> Rect2:
+	var rect := Rect2(Vector2(position.x - 80.0, position.y + top_offset), Vector2(160.0, 29.0))
+	while _indicator_overlaps(rect, occupied):
+		rect.position.y -= 12.0
+	return rect
+
+
+func _indicator_overlaps(rect: Rect2, occupied: Array[Rect2]) -> bool:
+	for other in occupied:
+		if rect.intersects(other):
+			return true
+	return false
+
+
+func _draw_outlined_centered_text(font: Font, baseline: Vector2, text: String, font_size: int) -> void:
+	for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_string(font, baseline + offset, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, font_size, Color.BLACK)
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, font_size, COLOR_TEXT)

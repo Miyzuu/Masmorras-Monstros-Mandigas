@@ -189,9 +189,9 @@ func _ready() -> void:
 		GameState.dungeon_active
 		and GameState.get_current_dungeon_room_id() == BOSS_ROOM_ID
 	)
+	capanga_hp = _enemy_max_hp()
 	if boss_mode:
 		hero_hp = GameState.player_hp
-		capanga_hp = BOSS_MAX_HP
 		boss_phase = BossPhase.PLAYER_CHOICE
 		selected_attack = (
 			AttackType.KNIFE
@@ -232,7 +232,7 @@ func _setup_inventory_ui() -> void:
 	inventory_ui = InventoryUIScript.new()
 	inventory_ui.name = "InventoryUI"
 	inventory_layer.add_child(inventory_ui)
-	inventory_ui.configure(Callable(self, "_can_open_inventory"), boss_mode)
+	inventory_ui.configure(Callable(self, "_can_open_inventory"), boss_mode, not boss_mode)
 	inventory_ui.inventory_changed.connect(_on_inventory_action)
 	inventory_ui.health_potion_requested.connect(_attempt_health_potion_boss)
 	inventory_ui.resumed.connect(_on_pause_menu_resumed)
@@ -683,7 +683,6 @@ func _attempt_health_potion_boss() -> bool:
 		return false
 	if boss_potion_used_this_turn:
 		notice = "Limite de uma Poção de Vida por turno — escolha outra ação."
-		inventory_ui.show_notification(notice, GameState.ITEM_HEALTH_POTION)
 		queue_redraw()
 		return false
 
@@ -696,7 +695,6 @@ func _attempt_health_potion_boss() -> bool:
 				notice = "Nenhuma Poção de Vida disponível — o turno continua."
 			_:
 				notice = "Não foi possível usar a Poção — o turno continua."
-		inventory_ui.show_notification(notice, GameState.ITEM_HEALTH_POTION)
 		queue_redraw()
 		return false
 
@@ -705,10 +703,6 @@ func _attempt_health_potion_boss() -> bool:
 	hero_hp = GameState.player_hp
 	boss_potion_used_this_turn = true
 	_retry_boss_ground_drops()
-	inventory_ui.show_notification(
-		"Poção usada: +%d Vida" % healed,
-		GameState.ITEM_HEALTH_POTION
-	)
 	if inventory_ui.is_inventory_open():
 		inventory_ui.close_inventory()
 	_spawn_boss_popup("+%d VIDA" % healed, Vector2(136.0, 194.0), COLOR_HEAL, 22, true)
@@ -739,7 +733,7 @@ func _attempt_lapada_boss() -> bool:
 		return false
 	boss_phase = BossPhase.PLAYER_ACTION
 	GameState.consume_rifle_round()
-	var lapada_damage := GameState.get_rifle_damage(RIFLE_DAMAGE) * 3
+	var lapada_damage := GameState.reduce_enemy_damage(GameState.get_rifle_damage(RIFLE_DAMAGE) * 3)
 	capanga_hp = maxi(0, capanga_hp - lapada_damage)
 	_show_boss_enemy_damage(lapada_damage, true, true)
 	var result := "LAPADA SECA: %d de dano." % lapada_damage
@@ -783,7 +777,7 @@ func _enemy_name() -> String:
 
 
 func _enemy_max_hp() -> int:
-	return BOSS_MAX_HP if boss_mode else CAPANGA_MAX_HP
+	return GameState.get_enemy_max_hp(BOSS_MAX_HP if boss_mode else CAPANGA_MAX_HP)
 
 
 func _attempt_boss_attack(
@@ -823,7 +817,7 @@ func _attempt_boss_attack(
 		_play_boss_audio("shoot")
 		GameState.consume_rifle_round()
 		var rifle_result := _resolve_rifle(hit_roll, critical_roll)
-		var rifle_damage := int(rifle_result["damage"])
+		var rifle_damage := GameState.reduce_enemy_damage(int(rifle_result["damage"]))
 		capanga_hp = maxi(0, capanga_hp - rifle_damage)
 		if not bool(rifle_result["hit"]):
 			result_text = "Rifle: errou."
@@ -836,7 +830,7 @@ func _attempt_boss_attack(
 			result_text = "Rifle: %d de dano." % rifle_damage
 			_show_boss_enemy_damage(rifle_damage)
 	else:
-		var knife_damage := GameState.get_knife_damage(KNIFE_DAMAGE)
+		var knife_damage := GameState.reduce_enemy_damage(GameState.get_knife_damage(KNIFE_DAMAGE))
 		capanga_hp = maxi(0, capanga_hp - knife_damage)
 		result_text = "Peixeira: %d de dano." % knife_damage
 		_show_boss_enemy_damage(knife_damage)
@@ -911,7 +905,7 @@ func _attempt_attack(
 		if boss_mode:
 			GameState.set_rifle_ammo(GameState.rifle_ammo - 1)
 		var rifle_result := _resolve_rifle(hit_roll, critical_roll)
-		var rifle_damage := int(rifle_result["damage"])
+		var rifle_damage := GameState.reduce_enemy_damage(int(rifle_result["damage"]))
 		capanga_hp = maxi(0, capanga_hp - rifle_damage)
 		if not bool(rifle_result["hit"]):
 			result_text = "Errou."
@@ -925,7 +919,7 @@ func _attempt_attack(
 			result_text = "Dano: %d." % rifle_damage
 			_play_boss_audio("hit")
 	else:
-		var knife_damage := GameState.get_knife_damage(KNIFE_DAMAGE)
+		var knife_damage := GameState.reduce_enemy_damage(GameState.get_knife_damage(KNIFE_DAMAGE))
 		capanga_hp = maxi(0, capanga_hp - knife_damage)
 		result_text = "Peixeira: %d de dano." % knife_damage
 		_play_boss_audio("peixeira_hit")
@@ -1023,7 +1017,7 @@ func _run_capanga_action() -> String:
 				capanga_cell = path[moved]
 
 	if _orthogonal_distance(capanga_cell, hero_cell) == 1:
-		var damage := GameState.reduce_player_damage(CAPANGA_DAMAGE)
+		var damage := GameState.reduce_player_damage(GameState.get_enemy_damage(CAPANGA_DAMAGE))
 		hero_hp = maxi(0, hero_hp - damage)
 		return "Capanga avançou %d e atacou: %d de dano." % [moved, damage]
 	if moved > 0:
@@ -1083,7 +1077,7 @@ func _resolve_boss_basic_attack(action_token: int) -> void:
 	boss_resolved_action_token = action_token
 	boss_phase = BossPhase.IMPACT
 	boss_pending_charge = false
-	var damage := GameState.reduce_player_damage(BOSS_BASIC_DAMAGE)
+	var damage := GameState.reduce_player_damage(GameState.get_enemy_damage(BOSS_BASIC_DAMAGE))
 	hero_hp = maxi(0, hero_hp - damage)
 	GameState.set_player_hp(hero_hp)
 	_show_boss_player_damage(damage)
@@ -1120,7 +1114,7 @@ func _resolve_boss_charge(parried: bool, action_token: int = -1) -> void:
 		charge_result = "HÁ — investida aparada; dano anulado."
 		_show_boss_parry_effect()
 	else:
-		var damage := GameState.reduce_player_damage(BOSS_CHARGE_DAMAGE)
+		var damage := GameState.reduce_player_damage(GameState.get_enemy_damage(BOSS_CHARGE_DAMAGE))
 		hero_hp = maxi(0, hero_hp - damage)
 		GameState.set_player_hp(hero_hp)
 		charge_result = "Investida acertou: %d de dano." % damage
@@ -1132,7 +1126,7 @@ func _reset_combat(message: String) -> void:
 	hero_cell = HERO_START
 	capanga_cell = CAPANGA_START
 	hero_hp = GameState.get_player_max_hp()
-	capanga_hp = CAPANGA_MAX_HP
+	capanga_hp = _enemy_max_hp()
 	movement_left = HERO_MOVEMENT
 	round_number = 1
 	selected_attack = AttackType.NONE
@@ -1175,18 +1169,35 @@ func _complete_boss_encounter(attack_result: String) -> void:
 	failed_parry_stun_remaining = 0.0
 	failed_parry_turn_pending = false
 	GameState.set_player_hp(hero_hp)
-	var reward_granted := GameState.complete_dungeon()
-	_grant_boss_loot()
+	var completion := GameState.complete_dungeon()
+	var reward_granted := bool(completion.get("success", false))
+	var xp_result: Dictionary = completion.get("xp_result", {})
+	if reward_granted:
+		var granted_xp := int(xp_result.get("granted_xp", 0))
+		if granted_xp > 0:
+			_spawn_boss_popup("+%d XP" % granted_xp, Vector2(176.0, 204.0), COLOR_MAGIC, 16, true, 0.75)
+	if reward_granted:
+		var gold_reward := int(completion.get("gold", 0))
+		if gold_reward > 0:
+			inventory_ui.show_reward_notification("+%d moedas" % gold_reward, GameState.ITEM_COIN)
+		_grant_boss_loot()
 	SaveManager.save_active_slot(SaveManager.CHECKPOINT_COMPLETED)
 	if reward_granted:
 		_play_boss_audio("dungeon_boss_victory")
 	victory_visible = true
 	notice = (
 		"%s Cabra-Cabriola derrotada — recompensa de %d ouros."
-		% [attack_result, GameState.DUNGEON_BOSS_REWARD]
+		% [attack_result, int(completion.get("gold", 0))]
 		if reward_granted
 		else "%s Cabra-Cabriola derrotada novamente." % attack_result
 	)
+	if int(xp_result.get("levels_gained", 0)) > 0:
+		var levels_gained := int(xp_result.get("levels_gained", 0))
+		notice += " NÍVEL %d · +%d %s · VIDA RESTAURADA." % [
+			int(xp_result.get("new_level", GameState.get_level())),
+			levels_gained,
+			"PONTO" if levels_gained == 1 else "PONTOS",
+		]
 	queue_redraw()
 
 
@@ -1213,8 +1224,8 @@ func _collect_or_drop_boss_item(
 		accepted = int(inventory_result.get("accepted", 0)) == 1
 
 	if accepted:
-		inventory_ui.show_notification(
-			("Equipado: " if equipped else "Coletado: ") + GameState.get_item_name(item_id),
+		inventory_ui.show_reward_notification(
+			"%s ×1" % GameState.get_item_name(item_id),
 			item_id
 		)
 		return true
@@ -1224,10 +1235,6 @@ func _collect_or_drop_boss_item(
 			"remaining": GameState.GROUND_DROP_LIFETIME,
 			"index": drop_index,
 		})
-		inventory_ui.show_notification(
-			"Inventário cheio — no chão por 120 s",
-			item_id
-		)
 	return false
 
 
@@ -1464,9 +1471,9 @@ func _draw_boss_one_on_one() -> void:
 	_draw_battle_health_bar(
 		Rect2(456.0, 126.0, 248.0, 22.0),
 		capanga_hp,
-		BOSS_MAX_HP,
+		_enemy_max_hp(),
 		COLOR_MAGIC,
-		"CABRA-CABRIOLA"
+		_boss_display_name()
 	)
 
 	_draw_boss_hero_portrait(Vector2(176.0, 256.0))
@@ -1482,7 +1489,6 @@ func _draw_boss_one_on_one() -> void:
 		16,
 		COLOR_WARNING if boss_phase == BossPhase.PARRY_WINDOW else COLOR_TEXT_DIM
 	)
-
 	draw_rect(BOSS_MESSAGE_RECT, COLOR_PANEL, true)
 	draw_rect(BOSS_MESSAGE_RECT, COLOR_PANEL_BORDER, false, 2.0)
 	draw_string(
@@ -1565,6 +1571,12 @@ func _draw_boss_one_on_one() -> void:
 		and hero_hp < GameState.get_player_max_hp()
 		and not boss_potion_used_this_turn
 	)
+
+
+func _boss_display_name() -> String:
+	if boss_mode and capanga_hp > 0:
+		return "NV. %d — CABRA-CABRIOLA" % GameState.get_enemy_display_level()
+	return "CABRA-CABRIOLA"
 
 
 func _draw_battle_health_bar(
@@ -1909,7 +1921,7 @@ func _draw_cabra_cabriola(cell_rect: Rect2) -> void:
 
 	var health_rect := Rect2(cell_rect.position + Vector2(1.0, -6.0), Vector2(30.0, 5.0))
 	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
-	var health_width := health_rect.size.x * float(capanga_hp) / float(BOSS_MAX_HP)
+	var health_width := health_rect.size.x * float(capanga_hp) / float(_enemy_max_hp())
 	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_MAGIC, true)
 	draw_rect(health_rect, COLOR_BACKGROUND, false, 1.0)
 

@@ -67,6 +67,7 @@ func _run() -> void:
 		"O contato do Cangaceiro deve usar uma área curta ancorada nos pés."
 	)
 	_test_environment_landmarks(exploration, script_constants)
+	_test_directional_rifle(exploration, script_constants)
 
 	var idle_tick: Dictionary = exploration.call("_next_character_animation", 0, 0, 0.0, false, 0.25)
 	_expect(int(idle_tick["state"]) == 0, "Sem deslocamento, o estado deve permanecer idle.")
@@ -89,6 +90,7 @@ func _run() -> void:
 	exploration.call("_update_player_animation", 0.01, player_start)
 	exploration.call("_update_capanga_animation", 0.01, capanga_start)
 	_expect(int(exploration.get("player_animation_state")) == 1, "O deslocamento do Cangaceiro deve ativar apenas seu walk.")
+	_expect(str(exploration.get("player_facing_direction")) == "E", "Mover para a direita deve selecionar a pose E.")
 	_expect(int(exploration.get("capanga_animation_state")) == 0, "O Capanga parado deve preservar seu estado idle próprio.")
 	player.position = player_start
 	exploration.call("_reset_character_animations_to_idle")
@@ -98,6 +100,28 @@ func _run() -> void:
 	_expect(int(exploration.get("player_animation_frame")) == 1, "O Cangaceiro deve avançar seu relógio idle próprio.")
 	_expect(int(exploration.get("capanga_animation_frame")) == 3, "O Capanga deve avançar o mesmo timing sem copiar o quadro do Cangaceiro.")
 	exploration.call("_reset_character_animations_to_idle")
+	_expect(bool(exploration.call("_should_draw_enemy_indicator")), "O Capanga externo vivo e visível deve manter nível, nome e Vida.")
+	var indicator_camera := exploration.get_node("Camera2D") as Camera2D
+	var indicator_camera_position := indicator_camera.position
+	var indicator_window_size := root.size
+	for window_size in [Vector2i(1536, 1024), Vector2i(1920, 1080)]:
+		root.size = window_size
+		for offset in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			player.position = capanga.position + offset * 80.0
+			indicator_camera.position = player.position
+			indicator_camera.force_update_scroll()
+			_expect(bool(exploration.call("_should_draw_enemy_indicator")), "O indicador externo deve permanecer visível com janela ampliada e herói em cada um dos quatro lados.")
+	root.size = indicator_window_size
+	player.position = player_start
+	indicator_camera.position = indicator_camera_position
+	indicator_camera.force_update_scroll()
+	var occupied_indicator_rects: Array[Rect2] = [Rect2(Vector2(20.0, 20.0), Vector2(160.0, 29.0))]
+	var displaced_indicator: Rect2 = exploration.call("_resolve_enemy_indicator_rect", Vector2(100.0, 100.0), -80.0, occupied_indicator_rects)
+	_expect(not displaced_indicator.intersects(occupied_indicator_rects[0]), "Indicadores colididos devem ser preservados sem sobreposição.")
+	_expect(int(displaced_indicator.position.y - 20.0) % 12 == 0, "O deslocamento vertical deve usar passos inteiros de 12 px.")
+	exploration.set("capanga_active", false)
+	_expect(not bool(exploration.call("_should_draw_enemy_indicator")), "O indicador externo deve sumir com a morte do Capanga.")
+	exploration.set("capanga_active", true)
 
 	var target_cell := Vector2i(3, 10)
 	var target_world: Vector2 = exploration.call("_cell_to_world", target_cell)
@@ -197,6 +221,10 @@ func _test_wasd_movement(exploration: Node) -> void:
 	start = player.position
 	exploration.call("_move_player_with_input", 0.10, Vector2(1.0, 1.0))
 	_expect(is_equal_approx(player.position.distance_to(start), 14.0), "Diagonal WASD deve continuar em 140 px/s.")
+	exploration.call("_update_player_animation", 0.01, start)
+	_expect(str(exploration.get("player_facing_direction")) == "SE", "A diagonal deve selecionar SE sem ser sobrescrita por um eixo.")
+	exploration.call("_update_player_animation", 0.01, player.position)
+	_expect(str(exploration.get("player_facing_direction")) == "SE", "Parado, o Cangaceiro deve manter a última direção.")
 
 	# Obstáculos e limites não podem ser atravessados, mesmo com delta alto.
 	var obstacle_cell := Vector2i(5, 9)
@@ -314,6 +342,34 @@ func _test_wasd_movement(exploration: Node) -> void:
 		absf(slide_distance - 14.0) <= 0.002,
 		"O deslizamento deve manter o orçamento real de 140 px/s; medido %.3f." % slide_distance
 	)
+
+
+func _test_directional_rifle(exploration: Node, script_constants: Dictionary) -> void:
+	var cases := [
+		[Vector2.UP, "N"],
+		[Vector2(1.0, -1.0), "NE"],
+		[Vector2.RIGHT, "E"],
+		[Vector2(1.0, 1.0), "SE"],
+		[Vector2.DOWN, "S"],
+		[Vector2(-1.0, 1.0), "SW"],
+		[Vector2.LEFT, "W"],
+		[Vector2(-1.0, -1.0), "NW"],
+	]
+	var textures: Dictionary = script_constants.get("PLAYER_RIFLE_TEXTURES", {})
+	_expect(textures.size() == 8, "O Rifle deve carregar exatamente oito poses direcionais.")
+	for direction_case in cases:
+		var expected_direction := String(direction_case[1])
+		_expect(
+			exploration.call("_direction_from_vector", direction_case[0], "SE") == expected_direction,
+			"O vetor deve selecionar a pose %s." % expected_direction
+		)
+		exploration.set("player_facing_direction", expected_direction)
+		var texture := exploration.call("_player_rifle_texture") as Texture2D
+		_expect(texture != null and texture.get_size() == Vector2(128.0, 128.0), "A pose %s deve carregar em 128x128." % expected_direction)
+		if texture != null:
+			_expect(texture.resource_path.ends_with("heroi_rifle_%s_128.png" % expected_direction), "A direção %s deve selecionar seu PNG correspondente." % expected_direction)
+	_expect(exploration.call("_direction_from_vector", Vector2.ZERO, "NW") == "NW", "Vetor zero deve preservar a última direção.")
+	exploration.set("player_facing_direction", "SE")
 
 
 func _test_dynamic_click_path(exploration: Node) -> void:
