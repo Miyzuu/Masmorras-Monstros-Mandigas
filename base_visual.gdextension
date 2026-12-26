@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "base_visual_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+windows.x86_64 = "res://bin/base_visual.dll"
