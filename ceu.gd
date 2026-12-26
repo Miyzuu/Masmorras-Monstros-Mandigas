@@ -2,11 +2,11 @@ extends Node3D
 ## Sol, lua, céu, luz ambiente e névoa conforme a hora. O sol nasce em +X às 6h e se põe em -X às 18h; a lua faz o oposto.
 
 const TOMBO := 0.45 # rad: o arco pende para +Z, o lado da porta
-# [noite, crepúsculo, dia]
-const TOPO := [Color("060a16"), Color("3b3f58"), Color("5b7f98")]
-const HORIZONTE := [Color("10131f"), Color("b5673c"), Color("a9825c")]
-const AMBIENTE := [Color("6f86c4"), Color("b09aa8"), Color("b3b9c9")]
-const FORCA := [0.17, 0.2, 0.15]
+# [noite, crepúsculo, dia, sol a pino]
+const TOPO := [Color("060a16"), Color("3b3f58"), Color("5b7f98"), Color("4f9bd6")]
+const HORIZONTE := [Color("10131f"), Color("b5673c"), Color("a9825c"), Color("e3cfae")]
+const AMBIENTE := [Color("6f86c4"), Color("b09aa8"), Color("b3b9c9"), Color("d3d8e0")]
+const FORCA := [0.17, 0.2, 0.15, 0.5]
 var sol := DirectionalLight3D.new()
 var lua := DirectionalLight3D.new()
 # só o desenho de cada astro no céu: na força da luz, o disco sairia escuro
@@ -68,27 +68,28 @@ func ilumina(hora: float) -> void:
 	var alto := rumo(hora).y # 1 a pino, 0 no horizonte, negativo à noite
 	var dia := smoothstep(0.0, 0.45, alto)
 	var noite := smoothstep(0.0, 0.3, -alto)
-	sol.light_energy = 0.62 * smoothstep(-0.02, 0.22, alto)
-	sol.light_color = Color("ff9a55").lerp(Color("ffe6c8"), dia)
+	var pino := smoothstep(0.25, 1.0, alto / cos(TOMBO)) # 1 só ao meio-dia
+	sol.light_energy = lerpf(0.62, 1.55, pino) * smoothstep(-0.02, 0.22, alto)
+	sol.light_color = Color("ff9a55").lerp(Color("ffe6c8"), dia).lerp(Color("fff6e6"), pino)
 	lua.light_energy = 0.3 * smoothstep(-0.02, 0.22, -alto)
 	for luz: DirectionalLight3D in [sol, lua]:
 		luz.visible = luz.light_energy > 0.0
 		luz.shadow_enabled = luz.visible
-	frente.light_energy = lerpf(0.1, 0.22, dia)
-	var horizonte := mistura(HORIZONTE, dia, noite)
-	pintura.sky_top_color = mistura(TOPO, dia, noite)
+	frente.light_energy = lerpf(0.1, 0.22, dia) + 0.1 * pino
+	var horizonte := mistura(HORIZONTE, dia, noite, pino)
+	pintura.sky_top_color = mistura(TOPO, dia, noite, pino)
 	pintura.sky_horizon_color = horizonte
 	pintura.ground_horizon_color = horizonte
 	pintura.ground_bottom_color = horizonte
 	env.fog_light_color = horizonte
-	env.ambient_light_color = mistura(AMBIENTE, dia, noite)
-	env.ambient_light_energy = lerpf(lerpf(FORCA[1], FORCA[2], dia), FORCA[0], noite)
+	env.ambient_light_color = mistura(AMBIENTE, dia, noite, pino)
+	env.ambient_light_energy = lerpf(lerpf(lerpf(FORCA[1], FORCA[2], dia), FORCA[3], pino), FORCA[0], noite)
 	for p in poeira:
 		p.color = Color.WHITE.lerp(Color(0.16, 0.18, 0.28), noite) # não recebe luz, então escurece à mão
 
 
-static func mistura(cores: Array, dia: float, noite: float) -> Color:
-	return cores[1].lerp(cores[2], dia).lerp(cores[0], noite)
+static func mistura(cores: Array, dia: float, noite: float, pino: float) -> Color:
+	return cores[1].lerp(cores[2], dia).lerp(cores[3], pino).lerp(cores[0], noite)
 
 
 ## Na isométrica a câmera fica longe: sem névoa, e com uma sombra só para o quadro todo.

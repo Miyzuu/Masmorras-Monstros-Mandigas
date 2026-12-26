@@ -32,6 +32,10 @@ func _initialize() -> void:
 	for caso in [[12.0, true, false], [0.0, false, true], [8.0, true, false], [20.0, false, true]]:
 		mapa.ceu.ilumina(caso[0])
 		confere("sol e lua às %d h" % caso[0], mapa.ceu.sol.visible == caso[1] and mapa.ceu.lua.visible == caso[2], [mapa.ceu.sol.visible, mapa.ceu.lua.visible])
+	var claridade: Array = [7.0, 9.0, 12.0, 15.0, 17.0].map(func(h: float) -> float:
+		mapa.ceu.ilumina(h)
+		return mapa.ceu.sol.light_energy + mapa.ceu.env.ambient_light_energy)
+	confere("mais claro ao meio-dia", claridade[0] < claridade[1] and claridade[1] < claridade[2] and claridade[2] > claridade[3] and claridade[3] > claridade[4], claridade)
 	mapa.ceu.ilumina(9.0)
 	var s9: Vector3 = mapa.ceu.sol.global_basis.z
 	mapa.ceu.ilumina(9.1)
@@ -117,6 +121,9 @@ func _initialize() -> void:
 	mapa.ir_para(mapa.mundo(mapa.PORTA))
 	await quadros(240)
 	confere("porta pergunta", jogo.dungeon_prompt_visible, mapa.hero.position)
+	relogio.hora = 21.51
+	await quadros(3)
+	confere("relógio do HUD anda com a pergunta aberta", jogo.realtime_hud.drawn_time == "21:30", jogo.realtime_hud.drawn_time)
 	tecla(KEY_ENTER)
 	await quadros(60)
 	confere("entra na masmorra", current_scene != null and current_scene.scene_file_path == "res://scenes/dungeon.tscn", current_scene)

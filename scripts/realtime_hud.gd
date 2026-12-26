@@ -85,6 +85,7 @@ var reload_remaining := 0.0
 var reload_duration := 1.5
 var level_highlight_remaining := 0.0
 var interface_scale := 1.0
+var drawn_time := ""
 
 
 func _ready() -> void:
@@ -98,7 +99,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var changed := false
+	var changed := drawn_time != Relogio.texto()
 	if level_highlight_remaining > 0.0:
 		level_highlight_remaining = maxf(0.0, level_highlight_remaining - maxf(0.0, delta))
 		changed = true
@@ -237,13 +238,35 @@ func _draw_top_info() -> void:
 	var panel_rect := _top_info_rect()
 	var origin := panel_rect.position
 	_draw_panel_chrome(CHROME_WORLD_INFO, panel_rect)
-	_draw_content(CONTENT_SUN, Rect2(origin + Vector2(28.0, 18.0), CONTENT_SUN.size))
+	drawn_time = Relogio.texto()
+	if Relogio.hora >= 6.0 and Relogio.hora < 18.0:
+		_draw_content(CONTENT_SUN, Rect2(origin + Vector2(28.0, 18.0), CONTENT_SUN.size))
+	else:
+		_draw_moon(origin + Vector2(38.0, 28.0))
 	_draw_content(CONTENT_CLOCK, Rect2(origin + Vector2(28.0, 42.0), CONTENT_CLOCK.size))
+	_draw_clock_hands(origin + Vector2(38.0, 52.0))
 	_draw_content(CONTENT_REGION, Rect2(origin + Vector2(160.0, 20.0), CONTENT_REGION.size))
 	_draw_left_text(Rect2(origin + Vector2(56.0, 16.0), Vector2(84.0, 20.0)), "CLIMA SECO", 11, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(56.0, 40.0), Vector2(84.0, 20.0)), "HORA " + Relogio.texto(), 11, COLOR_TEXT)
+	_draw_left_text(Rect2(origin + Vector2(56.0, 40.0), Vector2(84.0, 20.0)), "HORA " + drawn_time, 11, COLOR_TEXT)
 	_draw_left_text(Rect2(origin + Vector2(194.0, 15.0), Vector2(70.0, 18.0)), "REGIÃO", 9, COLOR_TEXT)
 	_draw_left_text(Rect2(origin + Vector2(194.0, 37.0), Vector2(70.0, 18.0)), "SERTÃO", 9, COLOR_TEXT)
+
+
+func _draw_moon(center: Vector2) -> void:
+	var crescent := PackedVector2Array()
+	for i in 17: # borda de fora, com a abertura para a direita
+		crescent.append(center + Vector2.from_angle(deg_to_rad(lerpf(50.0, 310.0, i / 16.0))) * 8.0)
+	for i in range(15, 0, -1): # borda de dentro, de volta ao começo
+		var t := i / 16.0
+		crescent.append(center + Vector2(5.1 - 7.0 * sin(t * PI), lerpf(6.1, -6.1, t)))
+	draw_colored_polygon(crescent, Color("dfe6ff"))
+
+
+## O ícone traz os ponteiros pintados às 3h: cobre o miolo e desenha os da hora atual.
+func _draw_clock_hands(center: Vector2) -> void:
+	draw_circle(center, 5.5, Color("fcfcf3"))
+	draw_line(center, center + Vector2.from_angle((Relogio.hora / 12.0 - 0.25) * TAU) * 4.0, COLOR_PANEL, 2.0)
+	draw_line(center, center + Vector2.from_angle((fmod(Relogio.hora, 1.0) - 0.25) * TAU) * 5.5, COLOR_PANEL, 1.0)
 
 
 func _draw_portrait_and_level() -> void:

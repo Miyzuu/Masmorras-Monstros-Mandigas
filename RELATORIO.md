@@ -1,4 +1,6 @@
-# 3M - Jogo Novo 3D (C++): versão de comparação — 26/12/2026
+# 3M - Jogo Novo 3D (C++): versão oficial — 26/12/2026
+
+**Versão oficial do jogo 3D, por decisão do Caio (26/12/2026).** O trabalho novo é feito aqui. A versão em GDScript (`mapa-3d-tripo-v1/`) fica como alternativa.
 
 ## Terceira pessoa, dia e noite e regras do 2D (26/12/2026)
 
@@ -9,6 +11,8 @@ Pedidos do Caio: Lampião v18, câmera em terceira pessoa, dia e noite de 2,4 ho
 - **Ainda em 2D:** a masmorra e o chefe abrem nas telas originais. O Capanga é o desenho do 2D em pé no cenário. Rifle e peixeira não aparecem na mão, por falta de modelo com licença; a peixeira parada usa o clipe `soco`.
 - **Câmera:** terceira pessoa com o mouse; Alt solta o cursor; encurta quando há obstáculo atrás. Esc > Configurações > Vídeo troca para isométrica, e a escolha fica salva. M mostra o mapa inteiro; a roda aproxima.
 - **Dia e noite:** `relogio.gd` (24 h = 8.640 s reais) e `ceu.gd`. O sol nasce em +X às 6h e se põe às 18h; a lua faz o oposto; as sombras acompanham. A hora aparece no HUD e vai no save. O relógio também anda na masmorra e para nas pausas. H adianta uma hora, só para conferir.
+- **Claridade pelo sol (26/12/2026, pedido do Caio):** a luz cresce com a altura do sol e tem o pico às 12h: sol 1,55 (antes 0,62), ambiente 0,5 (antes 0,15), céu azul e horizonte claro. Amanhecer, entardecer e noite não mudaram. Aprovado pelo Caio em 26/12/2026.
+- **Relógio do HUD (26/12/2026, pedido do Caio):** `scripts/realtime_hud.gd` redesenha a cada minuto do jogo, também com uma pergunta aberta. Os ponteiros marcam a hora, e o sol vira lua das 18h às 6h. Aprovado pelo Caio em 26/12/2026.
 - **Mudanças nas cópias do 2D:** célula da entrada (15,4), hora no HUD, câmera e hora no save, resolução padrão 1152x768, atalhos. O Capanga anda a 63% da velocidade, na mesma proporção do Lampião 3D.
 - **Verificação:** `sh verificar.sh`, 0 falhas em locomoção, percurso e `teste_jogo.gd`. As suítes do 2D rodaram aqui sobre a exploração 2D; passaram, menos dois pontos que mudaram de propósito (entrada da porta, que passa com a célula nova, e resolução padrão). Não foi jogado à mão.
 - **Quadros por segundo sem sincronia:** 99 a 118, GTX 1050 Ti, 1152x768.
