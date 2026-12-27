@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://d322xlyqiv52a"]
 
+[ext_resource type="FontVariation" path="res://fontes/titulo.tres" id="fonte_titulo"]
 [ext_resource type="Script" uid="uid://wnu1eqqgdrah" path="res://scripts/exploration.gd" id="1_exploration"]
 [ext_resource type="Script" uid="uid://c440poskh527d" path="res://scripts/screen_shake.gd" id="2_screenshake"]
 [ext_resource type="Theme" path="res://assets/ui/woodcut_theme.tres" id="3_theme"]
@@ -371,6 +372,7 @@ offset_top = 25.0
 offset_right = 412.0
 offset_bottom = 58.0
 theme_override_colors/font_color = Color(0.949, 0.875, 0.741, 1)
+theme_override_fonts/font = ExtResource("fonte_titulo")
 theme_override_font_sizes/font_size = 22
 text = "ENTRAR NA MASMORRA?"
 horizontal_alignment = 1

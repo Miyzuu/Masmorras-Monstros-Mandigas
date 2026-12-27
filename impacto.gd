@@ -37,15 +37,20 @@ func _ready() -> void:
 		var lasca := BoxMesh.new()
 		lasca.size = Vector3(1.0, 6.0 if tipo == "metal" else 0.6, 1.0 if tipo == "metal" else 1.6) * TIPOS[tipo][2]
 		lasca.material = mapa.poeira(Color.WHITE)
-		lasca.material.render_priority = 1 # por cima da água
+		lasca.material.render_priority = 2 # por cima da água e do que os elementos deixam no chão
 		moldes[tipo] = lasca
 	var nuvem := QuadMesh.new()
 	nuvem.size = Vector2.ONE * 0.5
 	nuvem.material = mapa.poeira(Color.WHITE)
 	nuvem.material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	nuvem.material.albedo_texture = mapa.redondo()
-	nuvem.material.render_priority = 1
+	nuvem.material.render_priority = 2
 	moldes["nuvem"] = nuvem
+	# jato contínuo: sem respeitar o tamanho, as partículas que ainda não saíram apareceriam pretas e grandes
+	var brilho: QuadMesh = nuvem.duplicate()
+	brilho.material = nuvem.material.duplicate()
+	brilho.material.billboard_keep_scale = true
+	moldes["brilho"] = brilho
 
 
 ## A distância é a do Lampião; esquerda e direita são as da tela.
@@ -55,8 +60,7 @@ func _process(_delta: float) -> void:
 
 func estoura(tipo: String, onde: Vector3, normal := Vector3.UP, forca := 1.0) -> void:
 	var t: Array = TIPOS[tipo]
-	# as lascas não recebem luz: escurecem com o céu, como o desenho do Capanga; a faísca brilha sempre
-	var luz := Color.WHITE if tipo == "metal" else Color.WHITE.lerp(Color(0.3, 0.34, 0.48), smoothstep(0.1, -0.3, mapa.ceu.rumo(Relogio.hora).y))
+	var luz := Color.WHITE if tipo == "metal" else claro() # a faísca brilha sempre
 	var parte := 0.5 if SaveManager.quality == "baixa" else 1.0
 	if t[1] > 0:
 		var p := particulas(moldes[tipo], ceili(t[1] * parte * forca), 0.55, t[0] * luz, onde, normal)
@@ -75,6 +79,11 @@ func estoura(tipo: String, onde: Vector3, normal := Vector3.UP, forca := 1.0) ->
 	po.scale_amount_max = 1.3 * forca
 	if t[5]:
 		AudioManager.play_sfx_3d(t[5], onde, randf_range(0.9, 1.1))
+
+
+## O que não recebe luz escurece com o céu, como o desenho do Capanga.
+func claro() -> Color:
+	return Color.WHITE.lerp(Color(0.3, 0.34, 0.48), smoothstep(0.1, -0.3, mapa.ceu.rumo(Relogio.hora).y))
 
 
 ## Um jato só, que se apaga e se desfaz.
@@ -112,8 +121,8 @@ func fere(forte: bool) -> void:
 	estoura("sangue", onde + onde.direction_to(olho) * PERTO, (vem * 0.5 + Vector3.UP * 0.6).normalized(), 1.5 if forte else 1.0)
 
 
-## Bala que não feriu ninguém: levanta pó ou lasca o que estiver no caminho.
-func bala() -> void:
+## De onde e para onde vai o que ele atira: [ponto, direção]. Com erra, passa ao lado do Capanga.
+func mira(erra: bool) -> Array:
 	var de: Vector3 = mapa.hero.position + Vector3(0, 1.4, 0)
 	var dir: Vector3 = -mapa.camera.global_basis.z
 	if mapa.combate.mirando:
@@ -122,10 +131,18 @@ func bala() -> void:
 		if mapa.em_iso:
 			dir = frente() + Vector3.DOWN * 0.12
 		# baixo, para bater no chão logo atrás dele e não longe da vista
-		var alvo: Vector3 = mapa.jogo.para_3d(mapa.jogo.capanga_anchor.position) + Vector3(0, 0.3, 0) - de
+		var alvo: Vector3 = mapa.jogo.para_3d(mapa.jogo.capanga_anchor.position) + Vector3(0, 0.3 if erra else 1.0, 0) - de
 		if mapa.jogo.capanga_active and (mapa.em_iso or absf(angle_difference(atan2(dir.x, dir.z), atan2(alvo.x, alvo.z))) < mapa.combate.ALCANCE_ANGULO):
-			dir = alvo + Vector3.UP.cross(alvo).normalized() * 0.55 * [-1, 1].pick_random() # errou: passa ao lado dele
-	var toque := acha(de, dir.normalized(), LONGE)
+			dir = alvo
+			if erra:
+				dir += Vector3.UP.cross(alvo).normalized() * 0.55 * [-1, 1].pick_random()
+	return [de, dir.normalized()]
+
+
+## Bala que não feriu ninguém: levanta pó ou lasca o que estiver no caminho.
+func bala() -> void:
+	var reta := mira(true)
+	var toque := acha(reta[0], reta[1], LONGE)
 	if toque:
 		bate(toque)
 
@@ -144,6 +161,7 @@ func frente() -> Vector3:
 
 func bate(toque: Array) -> void:
 	estoura(toque[2], toque[0], toque[1])
+	mapa.mandinga.no_cenario(toque[0])
 	if toque[2] == "metal": # ferro da porta: a faísca sozinha é muda, porque o aparo já tem o som dele
 		AudioManager.play_sfx_3d("impacto_pedra", toque[0], 1.6)
 

@@ -12,6 +12,7 @@ const BORDA := 3.0 # m além da área andável, para o capim não acabar em linh
 var mapa: Node3D
 var sorte := RandomNumberGenerator.new()
 var touceiras := FastNoiseLite.new()
+var tufos: Array[Vector3] = [] # lugar de cada touceira: é o que pega fogo (mandinga.gd)
 
 
 func _init(m: Node3D) -> void:
@@ -66,6 +67,9 @@ func espalha(malha: Mesh, quantas: int, denso: float, na_estrada: bool, menor: f
 			continue
 		var t := sorte.randf_range(menor, maior)
 		locais.append(Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3(t, t * sorte.randf_range(0.65, 1.2), t)), p))
+	if mat is ShaderMaterial:
+		for t in locais:
+			tufos.append(t.origin)
 	mapa.setores(malha, locais)
 	return mapa.get_child(-1)
 

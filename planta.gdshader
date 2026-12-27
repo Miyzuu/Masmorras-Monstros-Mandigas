@@ -2,8 +2,11 @@ shader_type spatial;
 render_mode cull_disabled;
 // Cor por vértice, vento em +X. Capim deita e se afasta de quem passa; galho seco só treme na ponta; cacto é rígido (balanco 0).
 uniform float balanco = 0.0;
+global uniform sampler2D queimado : hint_default_black, repeat_disable, filter_linear; // B: quanto o mato queimou (mandinga.gd)
+global uniform vec4 queimado_area; // x0, z0, largura e fundo em metros; largura 0 = sem campo
 global uniform mat4 corpos; // uma coluna por corpo: x, raio, z; vegetacao.gd atualiza a cada quadro
 varying vec3 local;
+varying flat float cinza;
 
 float h3(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -20,9 +23,15 @@ float ruido(vec3 p) {
 void vertex() {
 	local = VERTEX;
 	vec3 base = MODEL_MATRIX[3].xyz;
+	cinza = 0.0;
+	if (balanco > 0.0 && queimado_area.z > 0.0) { // cacto é cheio de água: não queima
+		vec2 onde = (base.xz - queimado_area.xy) / queimado_area.zw;
+		if (onde == clamp(onde, 0.0, 1.0)) cinza = textureLod(queimado, onde, 0.0).b;
+	}
 	vec3 desvio = vec3(0.0);
 	float lufada = smoothstep(0.2, 1.0, sin(TIME * 0.45 - base.x * 0.16 + base.z * 0.05)); // atravessa o mapa a uns 2,8 m/s
 	if (balanco > 0.1) { // capim
+		VERTEX.y *= 1.0 - 0.75 * cinza;
 		float t = TIME * 1.7 - base.x * 0.7 + base.z * 0.4;
 		float rajada = 0.6 + 0.4 * sin(t) + 0.25 * sin(t * 2.7 + VERTEX.y * 4.0);
 		desvio.x = balanco * rajada * VERTEX.y * VERTEX.y * (1.0 + lufada);
@@ -56,6 +65,7 @@ void fragment() {
 		cor = COLOR.rgb * (1.0 + mancha * 0.7 + pele * 0.7);
 		cor = mix(cor, vec3(dot(cor, vec3(0.4))) * vec3(1.35, 1.1, 0.7), seco * 0.4);
 	}
+	cor = mix(cor, vec3(0.018, 0.014, 0.012), cinza * 0.9);
 	ALBEDO = cor * 0.85 * COLOR.a; // alfa do vértice = oclusão // a cor do vértice já chega linear no compatibility
 #ifdef ULTRA
 	// pele com poros e estrias em relevo, não só em cor

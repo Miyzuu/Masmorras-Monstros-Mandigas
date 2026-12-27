@@ -2,6 +2,93 @@
 
 **Versão oficial do jogo 3D, por decisão do Caio (26/12/2026).** O trabalho novo é feito aqui. A versão em GDScript (`mapa-3d-tripo-v1/`) fica como alternativa.
 
+## Fontes do jogo (27/12/2026)
+
+Escolha do Caio: Almendra nos títulos e Alegreya Sans nos textos, para servir ao Brasil inteiro do jogo, e não só ao sertão. Visual aprovado pelo Caio em 27/12/2026.
+
+- **Almendra Bold:** nome do jogo, títulos das telas, botões dos menus e nomes das fusões.
+- **Alegreya Sans:** todo o resto, pela fonte do projeto (`gui/theme/custom_font`). Os números de dano e os nomes miúdos sobre os inimigos usam a versão Bold, porque a Almendra fica pouco clara neles.
+- **Código:** `MenuVisual.fonte()` escolhe entre as duas; arquivos em `fontes/`, com as licenças.
+- **Tamanho:** 10% maior onde o desenho passa por `MenuVisual`, porque as letras são menores que as de antes.
+- **Junto com isso:** o nome da fusão se afastou do número de dano, que ficava coberto.
+- **Testes:** dez com 0 falhas; novo `teste_fontes.gd` confere acentos, sinais e largura dos algarismos.
+- **Imagem:** `capturas/interface/fontes-almendra-alegreya.png`.
+
+## Magias em volume, com a luz do mapa (27/12/2026)
+
+Pedidos do Caio: tudo em 3D, sem folha 2D; referências de jogos famosos e da vida real; as nove técnicas visuais do mapa também nas magias; validação com Playwright. Visual aprovado pelo Caio em 27/12/2026.
+
+- **Código:** `feitico.gd` monta as 21 magias e os 6 projéteis. Shaders: `massa` (fumaça, fogo, água, poeira), `massa_sombra`, `materia` (gelo, vidro, mãos), `clarao`, `fita` e `descarga`.
+- **Referências, só para observar; nada foi copiado:**
+
+| Magia | Referência |
+|---|---|
+| Fogo e Labareda | redemoinho de fogo real |
+| Água e Peçonha | gêiser Strokkur; respingos de ácido em jogos |
+| Raio, Trovão e Tempestade | raio nuvem-solo; Elden Ring; Zelda: Breath of the Wild |
+| Veneno e Fumaça tóxica | névoa venenosa de Elden Ring |
+| Vento e Poeira | redemoinho de poeira do deserto; rajada do Venti, de Genshin Impact |
+| Terra | lajes de ardósia; pedras de Elden Ring |
+| Névoa | vapor de usina geotérmica |
+| Lava | fonte de lava |
+| Explosão | flor-bomba de Zelda: Tears of the Kingdom |
+| Gelo | cristais de gelo reais |
+| Lama | bolha de lama termal |
+| Vidro | fulgurito |
+| Paralisia | choque de Tears of the Kingdom |
+| Miasma | redemoinhos de veneno em portfólios de efeitos |
+| Praga | mãos de Elden Ring |
+
+- **Técnicas:** pedaços instanciados; texturas PBR do mapa; reflexo na poça; bloom no fogo e no raio; luz volumétrica por magia (Alta e Ultra); cor e força da luz da hora; sombra da nuvem no chão (Alta e Ultra) e escurecimento do miolo e do pé.
+- **À noite:** cada magia tem uma luz fraca do próprio elemento, para se ver no escuro.
+- **Validação com Playwright:** lado a lado com as referências e com o jogo às 9h, 12h, 17h e 21h, na poça e na isométrica. Nas 21 magias às 9h, no máximo 0,1% de branco estourado. Refeitos por destoar: lava, vidro, mãos, veneno, terra, peçonha, vento turquesa e explosão amarela.
+- **Trovão corrigido:** raio e vento ficavam 0,4 s no corpo e a magia espera 0,8 s; agora ficam 3 s (`native/elementos.h`).
+- **Primeira magia:** os shaders e as malhas dos raios são preparados ao abrir o mapa. Antes, a primeira magia travava até 1,1 s.
+- **Custo (GTX 1050 Ti, uma magia por vez):** Alta, até 0,7 ms a mais por quadro. Ultra, até 3 ms, com a medida oscilando entre rodadas. Houve engasgos isolados de até 53 ms, sem causa confirmada.
+- **Testes:** nove com 0 falhas. Duas revisões independentes: achados corrigidos. Resta: com vários lampiões e magias seguidas à noite, o chão pode passar de 8 luzes, o limite do motor, e uma delas piscar.
+- **Sons:** o Caio vai produzir: fogo, água, raio, veneno, vento e terra (hoje provisórios, em `assets/art/audio/el_*.wav`); névoa, lava, labareda, explosão, fumaça tóxica, gelo, tempestade, lama, peçonha, trovão, vidro, paralisia, miasma, praga e poeira. Opcionais: lançamento, um voo por elemento, fogo queimando em loop e aviso de mana insuficiente.
+- **Não feito:** jogar à mão.
+- **Imagem:** `capturas/magias-3d.png`.
+
+## Fase 8: sistema elemental em C++ (27/12/2026)
+
+Pedido do Caio: mandinga na arma e magia lançada; fogo, água, raio, veneno, vento, terra e fusões (Névoa, Gelo, Lava e outras); reação básica do cenário. Visual aprovado pelo Caio em 27/12/2026; sons provisórios, que ele vai trocar; equilíbrio ainda não avaliado.
+
+- **Teclas:** 1 a 6 escolhem o elemento, e a mesma tecla guarda. G lança a magia. A faixa sobre as habilidades da HUD mostra a escolha.
+- **Mana:** passou a valer. O golpe ou tiro com elemento gasta 4, a magia gasta 20, e voltam 4 por segundo. Não vai no save.
+- **Regras (`native/elementos.h`):** cada corpo ou célula do chão guarda um estado; o elemento que chega se funde com ele. Todos os números ficam na tabela `REGRAS`. Custo de 1 a 5 µs por quadro.
+- **Fusões:** 15, uma por dupla. Raio e vento não ficam no chão: no chão, vêm por último.
+
+| Dupla | Fusão | Efeito principal |
+|---|---|---|
+| Fogo + água | Névoa | cega 4 s |
+| Fogo + terra | Lava | 8 de dano por segundo, fica no chão |
+| Fogo + vento | Labareda | fogo que se espalha mais |
+| Fogo + raio | Explosão | 22 de dano na hora |
+| Fogo + veneno | Fumaça tóxica | 5 por segundo e cega 1,5 s |
+| Água + vento | Gelo | trava 2 s e deixa lento |
+| Água + raio | Tempestade | 20 de dano e trava 0,8 s |
+| Água + terra | Lama | 65% mais lento |
+| Água + veneno | Peçonha | 5 por segundo, 8 s |
+| Raio + vento | Trovão | 14 de dano e empurra 1,6 m |
+| Raio + terra | Vidro | 16 de dano e 3 por segundo |
+| Raio + veneno | Paralisia | trava 1,5 s |
+| Veneno + vento | Miasma | 3 por segundo, no ar |
+| Veneno + terra | Praga | 4 por segundo, 10 s |
+| Vento + terra | Poeira | cega 4 s |
+
+- **Limites:** depois de travado ou cegado, ele fica 3 s livre de nova trava ou cegueira; repetir o elemento renova a fusão, mas não repete o golpe dela.
+- **Cenário:** capim e arbusto seco pegam fogo, que avança poucas células, deixa cinza e rebrota em cerca de 90 s. Cacto não queima. A poça apaga o fogo com névoa e conduz o raio inteira. Fogo, lava, veneno e as fusões no chão ferem também o Lampião, e a defesa não segura.
+- **Jogo (`mandinga.gd`, `magia.gd`):** a magia sai da mão esquerda; na câmera isométrica vai para o cursor.
+- **Visual:** `elementos.gdshader` (chão), `chama.gdshader` (chamas e nuvens que ficam) e as magias em volume (seção acima).
+- **Sons:** seis, síntese própria (`assets/art/tools/sons_elementos.py`); a fusão toca os dois elementos juntos. A IA não ouviu.
+- **Decisões da IA:** números, custos, teclas e os nomes das fusões que o Caio não citou.
+- **Custo (GTX 1050 Ti), com 104 chamas:** Ultra de 16,0 para 16,7 ms por quadro; Alta de 9,4 para 9,7 ms. Na Alta houve picos com e sem fogo.
+- **Testes:** nove com 0 falhas; novos `teste_elementos.gd` e `teste_mandinga.gd`. Revisão independente: achados corrigidos, entre eles trava e dano sem fim na poça.
+- **Fora desta fase:** masmorra e chefe, ainda em 2D; resistências por inimigo; elementos usados pelos inimigos.
+- **Não feito:** jogar à mão e ouvir os sons. A DLL só existe para Windows x64.
+- **Imagens:** `capturas/fase8-elementos.png` e `capturas/fase8-hud.png`.
+
 ## Fase 7: impacto visual e sonoro dos ataques (27/12/2026)
 
 Pedido do Caio. Efeitos e sons aprovados por ele em 27/12/2026. Sem commit ainda.

@@ -16,6 +16,8 @@ const Bebe := preload("res://bebe.gd")
 const Armas := preload("res://armas.gd")
 const Combate := preload("res://combate.gd")
 const Impacto := preload("res://impacto.gd")
+const Mandinga := preload("res://mandinga.gd")
+const Magia := preload("res://magia.gd")
 const Vegetacao := preload("res://vegetacao.gd")
 const Ultra := preload("res://ultra.gd")
 const Agua := preload("res://agua.gd")
@@ -75,6 +77,7 @@ var bebe: Bebe
 var armas: Armas
 var combate: Combate
 var impacto: Impacto
+var mandinga: Mandinga
 var vegetacao: Vegetacao
 var agua: Agua
 var luzes: Luzes
@@ -740,6 +743,10 @@ func _ready() -> void:
 	ultra.mapa = self
 	add_child(ultra)
 	modelo.find_children("*", "Skeleton3D", true, false)[0].add_child(armas)
+	mandinga = Mandinga.new(self, jogo)
+	mandinga.gesto = Magia.new()
+	armas.add_sibling(mandinga.gesto) # depois das armas: a mão da magia vale por cima
+	add_child(mandinga)
 	leva_para(Jogo.para_3d(jogo.player_anchor.position))
 
 	if "--teste" in OS.get_cmdline_user_args():
@@ -872,7 +879,7 @@ func _physics_process(delta: float) -> void:
 		tecla = Vector2.ZERO
 		route.clear()
 	tecla = tecla.rotated(-(ISO.y if em_iso else giro.y)) # W é para onde a câmera olha
-	loco.fator = GameState.get_player_movement_speed(Jogo.PLAYER_SPEED) / Jogo.PLAYER_SPEED
+	loco.fator = GameState.get_player_movement_speed(Jogo.PLAYER_SPEED) / Jogo.PLAYER_SPEED * mandinga.lampiao_ritmo()
 	combate.passo(delta, tecla)
 	loco.passo(delta, tecla, Input.is_physical_key_pressed(KEY_SHIFT), route, combate.rumo())
 	jogo.andou(hero.position)

@@ -42,6 +42,12 @@ const FILE_SFX_PATHS := {
 	"impacto_madeira": "res://assets/art/audio/impacto_madeira.wav",
 	"defesa": "res://assets/art/audio/defesa.wav",
 	"aparo": "res://assets/art/audio/aparo.wav",
+	"el_fogo": "res://assets/art/audio/el_fogo.wav",
+	"el_agua": "res://assets/art/audio/el_agua.wav",
+	"el_raio": "res://assets/art/audio/el_raio.wav",
+	"el_veneno": "res://assets/art/audio/el_veneno.wav",
+	"el_vento": "res://assets/art/audio/el_vento.wav",
+	"el_terra": "res://assets/art/audio/el_terra.wav",
 }
 
 var _sfx_players: Array[AudioStreamPlayer] = []

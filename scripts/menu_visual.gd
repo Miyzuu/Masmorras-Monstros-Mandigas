@@ -10,6 +10,9 @@ const TEXTO := Color("f2dfbd")
 const APAGADO := Color("b89c78")
 const PERIGO := Color("c25a48")
 const VERDE := Color("45d6b3")
+const TITULO := preload("res://fontes/titulo.tres") # Almendra: nomes e títulos
+const NUMERO := preload("res://fontes/numero.tres") # Alegreya Sans: dano, valores em destaque e nomes miúdos
+const CORPO := 1.1 # as duas são menores, no mesmo tamanho, que a fonte de antes
 
 
 static func painel(tela: CanvasItem, r: Rect2, fundo := PAINEL, borda := BORDA, raio := 10.0, traco := 1) -> void:
@@ -52,8 +55,19 @@ static func imagem(tela: CanvasItem, r: Rect2, textura: Texture2D, uv: Rect2, ra
 	tela.draw_polygon(pontos, PackedColorArray([Color.WHITE]), uvs, textura)
 
 
-static func texto(tela: CanvasItem, r: Rect2, frase: String, tamanho: int, cor := TEXTO, lado := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	var fonte := ThemeDB.fallback_font
+## A fonte comum é a do projeto (gui/theme/custom_font). Título é o texto grande ou o que vier com `titulo`.
+static func fonte(frase: String, titulo: bool) -> Font:
+	if not titulo:
+		return ThemeDB.fallback_font
+	for letra in frase:
+		if letra.is_valid_int() and frase != "3M":
+			return NUMERO
+	return TITULO
+
+
+static func texto(tela: CanvasItem, r: Rect2, frase: String, tamanho: int, cor := TEXTO, lado := HORIZONTAL_ALIGNMENT_CENTER, titulo := false) -> void:
+	var fonte := fonte(frase, titulo or tamanho >= 20)
+	tamanho = roundi(tamanho * CORPO)
 	var base := r.get_center().y + (fonte.get_ascent(tamanho) - fonte.get_descent(tamanho)) * 0.5
 	tela.draw_string(fonte, Vector2(r.position.x, roundf(base) + 1.0), frase, lado, r.size.x, tamanho, Color(0.05, 0.03, 0.02, cor.a))
 	tela.draw_string(fonte, Vector2(r.position.x, roundf(base)), frase, lado, r.size.x, tamanho, cor)
@@ -63,12 +77,12 @@ static func botao(tela: CanvasItem, r: Rect2, frase: String, sobre: bool, ativo 
 	var cor := PERIGO if perigo else OURO
 	if not ativo:
 		painel(tela, r, Color(CAMPO, 0.55), Color(BORDA, 0.4))
-		texto(tela, r, frase, 14, Color(APAGADO, 0.55))
+		texto(tela, r, frase, 14, Color(APAGADO, 0.55), HORIZONTAL_ALIGNMENT_CENTER, true)
 		return
 	painel(tela, r, REALCE if sobre or destaque else CAMPO, cor if sobre or destaque else BORDA)
 	if sobre:
 		cheio(tela, Rect2(r.position + Vector2(7, 11), Vector2(3, r.size.y - 22)), cor)
-	texto(tela, r, frase, 14, cor.lightened(0.25) if sobre or destaque else TEXTO)
+	texto(tela, r, frase, 14, cor.lightened(0.25) if sobre or destaque else TEXTO, HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 ## Linha de opção: nome à esquerda, valor à direita. Sem setas quando só informa.

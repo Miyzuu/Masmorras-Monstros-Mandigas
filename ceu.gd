@@ -80,7 +80,7 @@ func apply_quality() -> void:
 	env.glow_enabled = env.ssao_enabled
 	var completo := SaveManager.quality != "baixa"
 	for miudo: Node3D in poeira + get_parent().find_children("*", "MultiMeshInstance3D", true, false):
-		miudo.visible = completo
+		miudo.visible = completo or miudo.is_in_group("sempre") # o fogo das mandingas fere: tem de aparecer
 
 
 ## Ultra: sombra mais fina e mais longe, nuvens altas e oclusão mais larga.
