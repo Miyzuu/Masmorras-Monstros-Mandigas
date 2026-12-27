@@ -21,7 +21,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 
-	var lotes := mapa.find_children("*", "MultiMeshInstance3D", true, false)
+	var lotes := mapa.find_children("*", "MultiMeshInstance3D", true, false).filter(func(no: Node) -> bool: return not no.is_in_group("sempre"))
 	var total := 0
 	for no: MultiMeshInstance3D in lotes:
 		total += no.multimesh.instance_count

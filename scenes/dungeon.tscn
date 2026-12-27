@@ -1,5 +1,6 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
+[ext_resource type="FontVariation" path="res://fontes/titulo.tres" id="fonte_titulo"]
 [ext_resource type="Script" path="res://scripts/dungeon.gd" id="1_dungeon"]
 [ext_resource type="Script" path="res://scripts/screen_shake.gd" id="2_screenshake"]
 [ext_resource type="Theme" path="res://assets/ui/woodcut_theme.tres" id="3_theme"]
@@ -213,6 +214,7 @@ offset_top = 24.0
 offset_right = 436.0
 offset_bottom = 58.0
 theme_override_colors/font_color = Color(0.949, 0.875, 0.741, 1)
+theme_override_fonts/font = ExtResource("fonte_titulo")
 theme_override_font_sizes/font_size = 21
 text = "SAIR E PERDER O PROGRESSO?"
 horizontal_alignment = 1

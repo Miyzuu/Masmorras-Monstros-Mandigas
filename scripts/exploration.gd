@@ -1821,19 +1821,19 @@ func _player_draw_modulate() -> Color:
 
 
 func _draw_combat_popups() -> void:
-	var font := ThemeDB.fallback_font
 	for popup in combat_popups:
 		var duration := float(popup["duration"])
 		var progress := clampf(float(popup["elapsed"]) / duration, 0.0, 1.0)
-		var popup_position: Vector2 = popup["position"] + Vector2(-40.0, -60.0 - progress * 24.0)
+		var popup_position: Vector2 = popup["position"] + Vector2(-100.0, -60.0 - progress * 24.0)
 		var popup_color: Color = popup["color"]
 		popup_color.a = 1.0 - progress
 		var popup_text := str(popup["text"])
-		var popup_size := int(popup["font_size"])
+		var font := MenuVisual.fonte(popup_text, true)
+		var popup_size := roundi(int(popup["font_size"]) * MenuVisual.CORPO)
 		if bool(popup["bold"]):
 			for offset in [Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)]:
-				draw_string(font, popup_position + offset, popup_text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, popup_size, popup_color)
-		draw_string(font, popup_position, popup_text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, popup_size, popup_color)
+				draw_string(font, popup_position + offset, popup_text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, popup_size, popup_color)
+		draw_string(font, popup_position, popup_text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, popup_size, popup_color)
 
 func _ready() -> void:
 	_bind_shared_nodes()
@@ -2219,7 +2219,7 @@ func _draw_enemy_indicator() -> void:
 	var indicator_rect := _resolve_enemy_indicator_rect(position, -80.0, [])
 	var font := ThemeDB.fallback_font
 	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 8.0), "NV. %d" % GameState.get_enemy_display_level(), 8)
-	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 18.0), CAPANGA_NAME.to_upper(), 9)
+	_draw_outlined_centered_text(MenuVisual.NUMERO, indicator_rect.position + Vector2(0.0, 18.0), CAPANGA_NAME.to_upper(), 9)
 	var health_rect := Rect2(indicator_rect.position + Vector2(62.0, 22.0), Vector2(36.0, 5.0))
 	var health_width := health_rect.size.x * clampf(capanga_hp / float(GameState.get_enemy_max_hp(CAPANGA_MAX_HP)), 0.0, 1.0)
 	MenuVisual.medidor(self, health_rect, health_width / health_rect.size.x, COLOR_ENEMY_HEALTH)

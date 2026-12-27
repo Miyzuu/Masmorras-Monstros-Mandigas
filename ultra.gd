@@ -47,6 +47,8 @@ func _process(_delta: float) -> void:
 
 ## O que já era material próprio do nó troca no lugar; o que vem na malha ganha um por cima.
 func troca(no: GeometryInstance3D) -> void:
+	if no.is_in_group("sempre"): # magias e chamas: só têm o material próprio
+		return
 	if no is MultiMeshInstance3D:
 		no.material_override = versao(no.multimesh.mesh.surface_get_material(0)) if ligado else null
 		return

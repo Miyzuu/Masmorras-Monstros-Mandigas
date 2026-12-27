@@ -13,6 +13,8 @@ var capanga: Sprite3D # sem modelo 3D ainda: usa o desenho do 2D
 var corpo_capanga: StaticBody3D
 var clarao: OmniLight3D
 var capanga_lugar := Vector3.ZERO
+var elemental := false # dano de mandinga: sem sangue nem nova mandinga
+var sem_defesa := false # fogo e veneno passam pela guarda e pela esquiva
 
 
 static func para_3d(p: Vector2) -> Vector3:
@@ -119,8 +121,52 @@ func tem_janela() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if not get_tree().paused and not _is_prompt_blocking() and not scene_transitioning and not tem_janela():
+		mapa.mandinga.passo(delta)
 	super(delta)
 	mostra_capanga()
+
+
+func dano_elemental(quanto: int, cor: Color) -> void:
+	elemental = true
+	var quantos := combat_popups.size()
+	_damage_capanga(quanto, false, false)
+	elemental = false
+	if combat_popups.size() > quantos:
+		combat_popups[quantos]["color"] = cor.lightened(0.2)
+
+
+func queima_lampiao(quanto: int) -> void:
+	sem_defesa = true
+	_damage_player(quanto)
+	sem_defesa = false
+
+
+## Travado não faz nada; cego, anda a esmo na ronda e não ataca.
+func _advance_capanga_ai(delta: float) -> void:
+	if mapa.mandinga.capanga_travado():
+		return
+	if mapa.mandinga.capanga_cego() and capanga_active:
+		_advance_capanga_patrol(delta)
+		return
+	super(delta)
+
+
+func _advance_capanga_attack(delta: float) -> void:
+	if mapa.mandinga.capanga_travado() or mapa.mandinga.capanga_cego():
+		heavy_warning_active = false
+		heavy_warning_remaining = 0.0
+		capanga_attack_cooldown = maxf(capanga_attack_cooldown, CAPANGA_ATTACK_INTERVAL * 0.5)
+		return
+	super(delta)
+
+
+func _update_hud() -> void:
+	super()
+	if realtime_hud != null:
+		realtime_hud.mana = floori(GameState.mana)
+		realtime_hud.mana_max = int(GameState.MANA_MAX)
+		realtime_hud.elemento = mapa.mandinga.escolhido if mapa.mandinga else 0
 
 
 func _process(_delta: float) -> void:
@@ -151,13 +197,16 @@ func mostra_capanga() -> void:
 	capanga.region_rect = _character_sprite_region(CAPANGA_ATLAS_ROW, capanga_animation_state, capanga_animation_frame)
 	# o desenho não recebe luz: escurece junto com o ambiente
 	var claro := Color.WHITE.lerp(Color(0.34, 0.38, 0.55), smoothstep(0.1, -0.3, mapa.ceu.rumo(Relogio.hora).y))
+	var estado: int = mapa.mandinga.capanga_estado() if mapa.mandinga else 0
+	if estado:
+		claro *= Color.WHITE.lerp(mapa.mandinga.CORES[estado], 0.55)
 	capanga.modulate = Color(1.0, 0.45, 0.35) if capanga_hit_flash_remaining > 0.0 else claro
 	corpo_capanga.position = lugar
 	corpo_capanga.process_mode = Node.PROCESS_MODE_INHERIT if capanga_active else Node.PROCESS_MODE_DISABLED
 
 
 func _move_capanga_toward(target_cell: Vector2i, speed: float, delta: float) -> void:
-	super(target_cell, speed * RITMO, delta)
+	super(target_cell, speed * RITMO * mapa.mandinga.capanga_ritmo(), delta)
 
 
 func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -> bool:
@@ -181,20 +230,22 @@ func _attack_range() -> int:
 
 
 func _damage_player(amount: int) -> bool:
-	if mapa.combate.segura():
+	if not sem_defesa and mapa.combate.segura():
 		last_player_damage_taken = 0
 		return false
 	var peito: Vector3 = mapa.hero.position + Vector3(0, 1.25, 0) # antes: se ele cair, volta para o começo
 	var caiu := super(amount)
-	if last_player_damage_taken > 0:
+	if last_player_damage_taken > 0 and not sem_defesa:
 		mapa.impacto.estoura("sangue", peito + peito.direction_to(capanga_lugar + Vector3(0, 1.25, 0)) * 0.25, Vector3.UP)
 	return caiu
 
 
 func _damage_capanga(amount: int, critical: bool, play_impact_audio := true, instant_kill := false) -> void:
-	if capanga_active:
+	if capanga_active and not elemental:
 		mapa.impacto.fere(critical or instant_kill)
 	super(amount, critical, play_impact_audio, instant_kill)
+	if not elemental:
+		mapa.mandinga.na_arma()
 
 
 func _defeat_capanga() -> void:
@@ -217,6 +268,15 @@ func _play_audio(sound_name: String) -> void:
 
 ## Em terceira pessoa o botão esquerdo ataca; o direito é lido em combate.gd.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and pode_andar():
+		if event.keycode >= KEY_1 and event.keycode <= KEY_6:
+			mapa.mandinga.escolhe(event.keycode - KEY_0)
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_G:
+			mapa.mandinga.lanca()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and mapa.combate.ativo():
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			mapa.combate.ataca()
@@ -246,6 +306,7 @@ func _set_destination(_clicked_world_position: Vector2) -> void:
 
 func _handle_player_defeat() -> void:
 	super()
+	Elementos.limpa(mapa.mandinga.LAMPIAO) # senão renasce queimando
 	mapa.leva_para(para_3d(player_anchor.position))
 
 
@@ -268,6 +329,9 @@ func _draw() -> void:
 			topo.y = maxf(58, na_tela(capanga_anchor.position, 0).y + 4)
 		draw_set_transform(topo - capanga_anchor.position.round() + Vector2(0, 80))
 		_draw_enemy_indicator()
+		var estado: int = mapa.mandinga.capanga_estado()
+		if estado:
+			_draw_outlined_centered_text(MenuVisual.NUMERO, capanga_anchor.position.round() + Vector2(-80, -86), mapa.mandinga.NOMES[estado].to_upper(), 9)
 	var drops := ground_drops
 	for d in drops:
 		if solta(d["position"], 0.0, Vector2.ZERO):

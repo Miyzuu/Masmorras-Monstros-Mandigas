@@ -37,12 +37,24 @@ window/size/window_width_override=1152
 window/size/window_height_override=768
 window/stretch/mode="canvas_items"
 
+[gui]
+
+theme/custom_font="res://fontes/texto.tres"
+
 [physics]
 
 common/physics_interpolation=true
 
 [shader_globals]
 
+queimado={
+"type": "sampler2D",
+"value": ""
+}
+queimado_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 corpos={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

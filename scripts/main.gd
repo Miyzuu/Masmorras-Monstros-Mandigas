@@ -1426,7 +1426,7 @@ func _draw() -> void:
 func _draw_boss_header() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(
-		font,
+		MenuVisual.TITULO,
 		Vector2(32.0, 42.0),
 		"3M (MONSTROS MASMORRAS E MANDINGAS)",
 		HORIZONTAL_ALIGNMENT_LEFT,
@@ -1690,7 +1690,6 @@ func _draw_boss_impact_burst() -> void:
 
 
 func _draw_boss_combat_popups() -> void:
-	var font := ThemeDB.fallback_font
 	for popup in boss_combat_popups:
 		var duration := float(popup["duration"])
 		var progress := clampf(float(popup["elapsed"]) / duration, 0.0, 1.0)
@@ -1698,6 +1697,7 @@ func _draw_boss_combat_popups() -> void:
 		var popup_color: Color = popup["color"]
 		popup_color.a = 1.0 - progress
 		var popup_text := str(popup["text"])
+		var font := MenuVisual.fonte(popup_text, true)
 		var popup_size := int(popup["font_size"])
 		var measured_width := font.get_string_size(
 			popup_text,
@@ -1791,7 +1791,7 @@ func _wrap_boss_message(message: String, maximum_characters: int) -> Array[Strin
 func _draw_header() -> void:
 	var font := ThemeDB.fallback_font
 	draw_string(
-		font,
+		MenuVisual.TITULO,
 		Vector2(32.0, 42.0),
 		"3M (MONSTROS MASMORRAS E MANDINGAS)",
 		HORIZONTAL_ALIGNMENT_LEFT,
@@ -2144,7 +2144,7 @@ func _draw_boss_overlay() -> void:
 	MenuVisual.painel(self, OVERLAY_RECT, COLOR_PANEL, COLOR_PANEL_BORDER, 12.0, 3)
 
 	if victory_visible:
-		draw_string(font, Vector2(144.0, 168.0), "VITÓRIA", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 30, COLOR_TEXT)
+		draw_string(MenuVisual.TITULO, Vector2(144.0, 168.0), "VITÓRIA", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 30, COLOR_TEXT)
 		draw_string(font, Vector2(144.0, 208.0), "A Cabra-Cabriola foi derrotada.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 18, COLOR_TEXT_DIM)
 		draw_string(font, Vector2(144.0, 242.0), "A vila está protegida.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 18, COLOR_TEXT_DIM)
 		_draw_boss_ground_drops()
@@ -2154,14 +2154,14 @@ func _draw_boss_overlay() -> void:
 		return
 
 	if boss_defeat_visible:
-		draw_string(font, Vector2(144.0, 168.0), "DERROTA NA MASMORRA", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 26, COLOR_WARNING)
+		draw_string(MenuVisual.TITULO, Vector2(144.0, 168.0), "DERROTA NA MASMORRA", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 26, COLOR_WARNING)
 		draw_string(font, Vector2(144.0, 214.0), "O retorno restaura 40% da vida.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 17, COLOR_TEXT_DIM)
 		draw_string(font, Vector2(144.0, 246.0), "A munição restante será preservada.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 17, COLOR_TEXT_DIM)
 		_draw_button(OVERLAY_RESTART_RECT, "REINICIAR  [ENTER]")
 		_draw_button(OVERLAY_SECONDARY_RECT, "SAIR  [ESC]")
 		return
 
-	draw_string(font, Vector2(144.0, 168.0), "SAIR DA MASMORRA?", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 28, COLOR_TEXT)
+	draw_string(MenuVisual.TITULO, Vector2(144.0, 168.0), "SAIR DA MASMORRA?", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 28, COLOR_TEXT)
 	draw_string(font, Vector2(144.0, 214.0), "Todo o progresso interno será perdido.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 17, COLOR_TEXT_DIM)
 	draw_string(font, Vector2(144.0, 246.0), "Vida e munição atuais serão preservadas.", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 17, COLOR_TEXT_DIM)
 	_draw_button(OVERLAY_RESTART_RECT, "SAIR  [ENTER]")

@@ -71,6 +71,14 @@ Correias de coxa, cabelo, pintura do rosto, esqueleto, pesos, adaptação dos mo
 
 `modelos/armas.glb`: desenho próprio do projeto, gerado por `assets/art/tools/armas.py` no Blender. Nenhum modelo de terceiros.
 
+## Fontes
+
+- **Almendra** (Bold), de Ana Sanfelippo, e **Alegreya Sans** (Medium e Bold), de Juan Pablo del Peral, Huerta Tipográfica. Licença SIL Open Font License 1.1, em `fontes/`. Obtidas de https://github.com/google/fonts em 27/12/2026, sem alteração.
+
+## Magias
+
+`feitico.gd` e seus shaders: código próprio do projeto, com as texturas CC0 já listadas aqui. A primeira versão partiu das paletas e dos tempos do pixelfx (https://github.com/patch-gg/pixelfx), licença MIT; nenhuma folha dele está no jogo.
+
 ## Mapas de altura
 
 `texturas/*_alt.png`: derivados das texturas CC0 listadas neste arquivo, por `texturas/alturas.py`.

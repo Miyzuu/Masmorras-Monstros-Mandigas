@@ -1,6 +1,7 @@
 // Base visual do mapa em C++: formas de alta densidade e oclusão ambiente por raios.
 // Usa só a interface C do Godot (gdextension_interface.h, gerada pelo próprio 4.7.2), sem godot-cpp.
 #include "gdextension_interface.h"
+#include "elementos.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -514,12 +515,65 @@ static void m_escurecer(Args a, void *ret) {
 	devolve(PC, ret, r);
 }
 
+// ---------- elementos: ver elementos.h ----------
+static int numero(const void *a) { return int(std::min<int64_t>(std::max<int64_t>(*static_cast<const int64_t *>(a), -1), 1 << 20)); }
+static void e_inicia(Args a, void *ret) { *static_cast<int64_t *>(ret) = elementos::inicia(numero(a[0]), numero(a[1]), dados<float>(PF, a[2]), conta(PF, a[2])); }
+static void e_funde(Args a, void *ret) { *static_cast<int64_t *>(ret) = elementos::funde(numero(a[0]), numero(a[1])); }
+// lanca(elemento, [x, y, raio]) em células
+static void e_lanca(Args a, void *ret) {
+	const float *p = dados<float>(PF, a[1]);
+	*static_cast<int64_t *>(ret) = conta(PF, a[1]) < 3 ? 0 : elementos::lanca(numero(a[0]), p[0], p[1], p[2]);
+}
+static void e_atinge(Args a, void *ret) { *static_cast<int64_t *>(ret) = elementos::atinge(numero(a[0]), numero(a[1]), float(*static_cast<const double *>(a[2]))); }
+static void e_limpa(Args a, void *ret) { elementos::limpa(numero(a[0])); *static_cast<int64_t *>(ret) = 0; }
+// passo(dt, [x, y de cada corpo]) -> por corpo: dano inteiro, lentidão, trava, cega, estado, parte que resta, empurrão
+static void e_passo(Args a, void *ret) {
+	int64_t n = conta(PF, a[1]);
+	elementos::passo(float(*static_cast<const double *>(a[0])), dados<float>(PF, a[1]), n);
+	std::vector<float> r;
+	for (int k = 0; k < elementos::CORPOS && k * 2 + 1 < n; k++) {
+		elementos::Corpo &c = elementos::corpos[k];
+		const elementos::Regra &g = elementos::REGRAS[c.id];
+		float dano = c.entrega > 0 ? 0 : std::floor(c.dano + 1e-3f);
+		if (dano > 0) c.entrega = elementos::ENTREGA;
+		for (float v : {dano, g.lento, c.trava, c.cega, float(c.id), g.dura > 0 ? c.resta / g.dura : 0.f, c.empurra}) r.push_back(v);
+		c.dano = std::max(0.f, c.dano - dano);
+		c.empurra = 0;
+	}
+	devolve(PF, ret, r);
+}
+// chao() -> por célula: estado, parte que resta, quanto do mato queimou
+static void e_chao(Args, void *ret) {
+	std::vector<float> r;
+	r.reserve(elementos::grade.size() * 3);
+	for (auto &c : elementos::grade) {
+		r.push_back(float(c.id));
+		r.push_back(c.id ? lim(c.resta / elementos::REGRAS[c.id].chao, 0, 1) : 0);
+		r.push_back(c.cheio > 0 ? 1 - c.mato / c.cheio : 0);
+	}
+	devolve(PF, ret, r);
+}
+static void e_regra(Args a, void *ret) {
+	int id = numero(a[0]);
+	std::vector<float> r;
+	if (id >= 0 && id < elementos::TOTAL) {
+		const elementos::Regra &g = elementos::REGRAS[id];
+		r = {g.golpe, g.por_s, g.dura, g.lento, g.trava, g.cega, g.empurra, g.chao};
+	}
+	devolve(PF, ret, r);
+}
+
 struct Metodo { const char *nome; void (*f)(Args, void *); GDExtensionVariantType ret; int n; GDExtensionVariantType arg[3]; };
-static Metodo METODOS[] = {
+static std::vector<Metodo> METODOS = {
 	{"malha", m_malha, INT, 3, {INT, INT, PF}}, {"pontos", m_pontos, PV, 0, {}}, {"normais", m_normais, PV, 0, {}},
 	{"cores", m_cores, PC, 0, {}}, {"indices", m_indices, PI32, 0, {}}, {"juntar", m_juntar, INT, 2, {PV, PI32}},
 	{"lod_solo", m_lod_solo, PI32, 2, {PV, PI32}},
 	{"oclusao", m_oclusao, PF, 3, {PV, PV, REAL}}, {"escurecer", m_escurecer, PC, 3, {PC, PF, REAL}},
+};
+static std::vector<Metodo> METODOS_ELEMENTOS = {
+	{"inicia", e_inicia, INT, 3, {INT, INT, PF}}, {"funde", e_funde, INT, 2, {INT, INT}}, {"lanca", e_lanca, INT, 2, {INT, PF}},
+	{"atinge", e_atinge, INT, 3, {INT, INT, REAL}}, {"limpa", e_limpa, INT, 1, {INT}}, {"passo", e_passo, PF, 2, {REAL, PF}},
+	{"chao", e_chao, PF, 0, {}}, {"regra", e_regra, PF, 1, {INT}},
 };
 static void por_ponteiro(void *u, GDExtensionClassInstancePtr, const GDExtensionConstTypePtr *a, GDExtensionTypePtr r) { static_cast<Metodo *>(u)->f(a, r); }
 static void por_variant(void *u, GDExtensionClassInstancePtr, const GDExtensionConstVariantPtr *a, GDExtensionInt n, GDExtensionVariantPtr r, GDExtensionCallError *e) {
@@ -553,7 +607,7 @@ static void por_variant(void *u, GDExtensionClassInstancePtr, const GDExtensionC
 struct Nome { void *p = nullptr; Nome(const char *s) { pega<GDExtensionInterfaceStringNameNewWithLatin1Chars>("string_name_new_with_latin1_chars")(&p, s, 1); } }; // estático: vive até o fim
 static void liga(void *, GDExtensionInitializationLevel nivel) {
 	if (nivel != GDEXTENSION_INITIALIZATION_SCENE) return;
-	static Nome classe("BaseVisual"), pai("RefCounted"), vazio(""), resize("resize"), size("size");
+	static Nome base("BaseVisual"), elem("Elementos"), pai("RefCounted"), vazio(""), resize("resize"), size("size");
 	static void *texto = nullptr;
 	pega<GDExtensionInterfaceStringNewWithLatin1Chars>("string_new_with_latin1_chars")(&texto, "");
 	auto metodo = pega<GDExtensionInterfaceVariantGetPtrBuiltinMethod>("variant_get_ptr_builtin_method");
@@ -566,30 +620,35 @@ static void liga(void *, GDExtensionInitializationLevel nivel) {
 	info.is_abstract = 1; // só métodos estáticos
 	info.is_exposed = 1;
 	info.free_instance_func = [](void *, GDExtensionClassInstancePtr) {};
-	pega<GDExtensionInterfaceClassdbRegisterExtensionClass6>("classdb_register_extension_class6")(lib, &classe.p, &pai.p, &info);
-	for (auto &m : METODOS) {
-		Nome nome(m.nome);
-		auto prop = [&](GDExtensionVariantType t) { return GDExtensionPropertyInfo{t, &vazio.p, &vazio.p, 0, &texto, 6}; };
-		GDExtensionPropertyInfo ret = prop(m.ret), arg[3] = {prop(m.arg[0]), prop(m.arg[1]), prop(m.arg[2])};
-		GDExtensionClassMethodArgumentMetadata meta[3] = {};
-		GDExtensionClassMethodInfo mi = {};
-		mi.name = &nome.p;
-		mi.method_userdata = &m;
-		mi.call_func = por_variant;
-		mi.ptrcall_func = por_ponteiro;
-		mi.method_flags = GDEXTENSION_METHOD_FLAG_NORMAL | GDEXTENSION_METHOD_FLAG_STATIC;
-		mi.has_return_value = 1;
-		mi.return_value_info = &ret;
-		mi.argument_count = m.n;
-		mi.arguments_info = arg;
-		mi.arguments_metadata = meta;
-		pega<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib, &classe.p, &mi);
+	for (auto &par : {std::make_pair(&base, &METODOS), std::make_pair(&elem, &METODOS_ELEMENTOS)}) {
+		Nome &classe = *par.first;
+		pega<GDExtensionInterfaceClassdbRegisterExtensionClass6>("classdb_register_extension_class6")(lib, &classe.p, &pai.p, &info);
+		for (auto &m : *par.second) {
+			Nome nome(m.nome);
+			auto prop = [&](GDExtensionVariantType t) { return GDExtensionPropertyInfo{t, &vazio.p, &vazio.p, 0, &texto, 6}; };
+			GDExtensionPropertyInfo ret = prop(m.ret), arg[3] = {prop(m.arg[0]), prop(m.arg[1]), prop(m.arg[2])};
+			GDExtensionClassMethodArgumentMetadata meta[3] = {};
+			GDExtensionClassMethodInfo mi = {};
+			mi.name = &nome.p;
+			mi.method_userdata = &m;
+			mi.call_func = por_variant;
+			mi.ptrcall_func = por_ponteiro;
+			mi.method_flags = GDEXTENSION_METHOD_FLAG_NORMAL | GDEXTENSION_METHOD_FLAG_STATIC;
+			mi.has_return_value = 1;
+			mi.return_value_info = &ret;
+			mi.argument_count = m.n;
+			mi.arguments_info = arg;
+			mi.arguments_metadata = meta;
+			pega<GDExtensionInterfaceClassdbRegisterExtensionClassMethod>("classdb_register_extension_class_method")(lib, &classe.p, &mi);
+		}
 	}
 }
 static void desliga(void *, GDExtensionInitializationLevel nivel) {
 	if (nivel != GDEXTENSION_INITIALIZATION_SCENE) return;
-	Nome classe("BaseVisual");
-	pega<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(lib, &classe.p);
+	for (const char *nome : {"Elementos", "BaseVisual"}) {
+		Nome classe(nome);
+		pega<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(lib, &classe.p);
+	}
 }
 extern "C" __declspec(dllexport) GDExtensionBool base_visual_init(GDExtensionInterfaceGetProcAddress p, GDExtensionClassLibraryPtr l, GDExtensionInitialization *r) {
 	proc = p;

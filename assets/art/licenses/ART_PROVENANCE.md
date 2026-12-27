@@ -206,3 +206,26 @@ aprovações e limitações de licença não são alterados por esta confirmaç�
 | `defesa.wav` | Knife jab to steel.wav, nicktermer | https://freesound.org/people/nicktermer/sounds/259547/ | 0,112 a 0,312 s | `3d5a09d37664988196d03030d61c6d51e0337eb4fcbb9742452650bdb4575758` |
 | `aparo.wav` | Sword Clash, loudernoises | https://freesound.org/people/loudernoises/sounds/334169/ | 0,022 a 0,442 s | `d60807ab9a397ee4e3f74020d20f91e854feb9c7565c9544a1daf3b676fb799f` |
 | `golpe_no_ar.wav` | síntese própria | – | – | `e63d1917897c6604b22023a485a42934f5a76728dfbc18e6b63306cec11d1803` |
+
+## Sons dos elementos, mapa 3D (27/12/2026)
+
+- Seis sons por síntese própria em `assets/art/tools/sons_elementos.py`, com semente fixa e sem material externo. WAV PCM mono, 44,1 kHz, 16 bits, pico em −3 dBFS. Não ouvidos pela IA. **Aceite de som do Caio: pendente.**
+
+| Arquivo | SHA-256 |
+| --- | --- |
+| `el_fogo.wav` | `36b97a93e7fdc7aba68b39f2dccc5e301294541dccf8acdff3033805b6526cc3` |
+| `el_agua.wav` | `4040d7098977ab76348271509d8f0c5f909d2daf05c6599bff93bda072bd2df2` |
+| `el_raio.wav` | `dc82cf030a5b2596d0cbc0735432eb38d0a7f4eaf0d02d3a9930c709928ef2b6` |
+| `el_veneno.wav` | `1a48926329a82e5e7568e80816d551f1ed532b15cf794cc9de4cc157660a63c1` |
+| `el_vento.wav` | `48e633dbe19847a469b094970145f4e7371a1737605d7b689f9767ef84db04f8` |
+| `el_terra.wav` | `7c06e8186092c7379b0cdfd881282accb2201badf83530a81faf2910f4d2c0fa` |
+
+## Fontes do jogo (27/12/2026)
+
+- Origem: https://github.com/google/fonts, pastas `ofl/almendra` e `ofl/alegreyasans`. Licença SIL OFL 1.1, cópias em `fontes/`. Sem alteração. Escolha do Caio.
+
+| Arquivo | SHA-256 |
+| --- | --- |
+| `Almendra-Bold.ttf` | `5895ef04d0d56c60083ec302e72db99b952b044ab2b440ee12283649b5edc971` |
+| `AlegreyaSans-Medium.ttf` | `4b89fe7804fd1485ec2757795a53ffdb66e1206dd56f844c2d72b3c944815b43` |
+| `AlegreyaSans-Bold.ttf` | `a3055a1893759bdbd7504bb22abc583769e7974c49353176eac0b03792c9fb8e` |

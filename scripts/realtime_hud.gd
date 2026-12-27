@@ -3,6 +3,7 @@ extends Control
 
 const HUD_CONTENT_ATLAS: Texture2D = preload("res://assets/art/ui/hud_v5/hud_v5_content_768.png")
 const Retrato := preload("res://retrato.gd")
+const Mandinga := preload("res://mandinga.gd")
 const DESIGN_CANVAS_SIZE := Vector2(768, 512)
 # Conjunto à esquerda: retrato, habilidades sobre vida e mana, itens e ouro. Minimapa à direita.
 const RETRATO := Vector2(54, 460)
@@ -11,6 +12,7 @@ const HABILIDADES := Rect2(86, 402, 236, 104)
 const ITENS := Rect2(328, 402, 108, 104)
 const SETA := Rect2(33, 402, 42, 15) # abre e fecha o menu da armadura
 const ARMADURA := Rect2(14, 262, 136, 136)
+const ELEMENTOS := Rect2(160, 374, 276, 24) # teclas 1 a 6 e G, sobre as habilidades
 const ARQUIVO := "user://hud.cfg" # lembra se o menu ficou aberto
 const GOLD_BUTTON_RECT := Rect2(334, 484, 96, 18)
 const MAPA := Rect2(652, 396, 104, 104)
@@ -39,6 +41,7 @@ var player_hp := 100
 var player_max_hp := 100
 var mana := 100
 var mana_max := 100
+var elemento := -1 # o escolhido; -1 onde não há mandinga (masmorra)
 var weapon_name := "RIFLE"
 var rifle_ammo := 5
 var rifle_ammo_max := 5
@@ -210,6 +213,7 @@ func _draw() -> void:
 	_draw_resources()
 	_draw_energia()
 	_draw_items()
+	_draw_elementos()
 	_draw_armor()
 	# a escala parte do canto esquerdo: o minimapa compensa para seguir colado à direita
 	draw_set_transform(Vector2(size.x / interface_scale - DESIGN_CANVAS_SIZE.x, _canvas_offset().y))
@@ -326,9 +330,44 @@ func _draw_abilities() -> void:
 	MenuVisual.texto(self, Rect2(r.position + Vector2(20, 24), Vector2(21, 16)), str(count), 13, COLOR_TEXT if count else COLOR_MUTED_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 	_tecla(r, "F")
 	if stunned:
-		var aviso := Rect2(HABILIDADES.get_center().x - 50, 374, 116, 22)
+		var aviso := Rect2(HABILIDADES.get_center().x - 50, 374 if elemento < 0 else 348, 116, 22)
 		MenuVisual.painel(self, aviso, COLOR_PANEL, MenuVisual.PERIGO, 11.0)
 		MenuVisual.texto(self, aviso, "ATORDOADO", 12, MenuVisual.PERIGO.lightened(0.3))
+
+
+## Um botão por elemento, com a tecla; o escolhido acende. À direita, a magia e o que ela custa.
+func _draw_elementos() -> void:
+	if elemento < 0:
+		return
+	MenuVisual.painel(self, ELEMENTOS, COLOR_PANEL, COLOR_BORDER, 12.0)
+	for i in range(1, 7):
+		var r := Rect2(ELEMENTOS.position + Vector2(6 + (i - 1) * 32, 2), Vector2(30, 20))
+		var cor: Color = Mandinga.CORES[i]
+		if i == elemento:
+			MenuVisual.painel(self, r, Color(cor, 0.28), cor, 9.0, 2)
+		_simbolo(i, r.position + Vector2(20, 10), cor if elemento in [0, i] else cor.darkened(0.35))
+		MenuVisual.texto(self, Rect2(r.position + Vector2(2, 3), Vector2(10, 14)), str(i), 9, COLOR_GOLD if i == elemento else COLOR_MUTED_TEXT)
+	var pode := elemento > 0 and mana >= Mandinga.CUSTO_MAGIA
+	MenuVisual.tecla(self, Rect2(ELEMENTOS.position + Vector2(202, 5), Vector2(14, 14)), "G", COLOR_GOLD if pode else COLOR_MUTED_TEXT)
+	MenuVisual.texto(self, Rect2(ELEMENTOS.position + Vector2(220, 2), Vector2(52, 20)), "magia %d" % Mandinga.CUSTO_MAGIA, 9, COLOR_TEXT if pode else COLOR_MUTED_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## Chama, gota, raio, veneno, vento e monte de terra, em linhas simples.
+func _simbolo(i: int, c: Vector2, cor: Color) -> void:
+	match i:
+		1: draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(3, -3), c + Vector2(5.5, 1), c + Vector2(4, 5.5), c + Vector2(0, 7), c + Vector2(-4, 5.5), c + Vector2(-5, 1), c + Vector2(-2.5, -1)]), cor)
+		2:
+			draw_circle(c + Vector2(0, 2), 4.8, cor, true, -1.0, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(4.2, 0), c + Vector2(-4.2, 0)]), cor)
+		3: draw_colored_polygon(PackedVector2Array([c + Vector2(2, -8), c + Vector2(-5, 1.5), c + Vector2(-0.5, 1.5), c + Vector2(-2, 8), c + Vector2(5, -2), c + Vector2(0.8, -2)]), cor)
+		4:
+			for p: Vector3 in [Vector3(-2, 2, 4.2), Vector3(4, -1, 2.6), Vector3(-1, -5, 1.8)]:
+				draw_circle(c + Vector2(p.x, p.y), p.z, cor, true, -1.0, true)
+		5:
+			for k in 3:
+				draw_arc(c + Vector2(1.5 - k, -5 + k * 5), 3.0, PI * 1.1, PI * 2.4, 10, cor, 1.6, true)
+				draw_line(c + Vector2(-7, -2.6 + k * 5), c + Vector2(3 - k, -2.6 + k * 5), cor, 1.6, true)
+		6: draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 6), c + Vector2(-3, -4), c + Vector2(-0.5, -0.5), c + Vector2(3, -6.5), c + Vector2(8, 6)]), cor)
 
 
 ## Seis espaços só para consumíveis; a Poção de Vida fica no F. Embaixo, o ouro abre a loja.
