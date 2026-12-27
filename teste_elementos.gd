@@ -60,6 +60,15 @@ func _initialize() -> void:
 	confere("entrada inválida", Elementos.funde(FOGO, 99) == FOGO and Elementos.funde(-5, FOGO) == FOGO and Elementos.regra(99).is_empty() and Elementos.atinge(99, FOGO, 1.0) == NADA and Elementos.lanca(FOGO, PackedFloat32Array([NAN, 1, 1])) == NADA and Elementos.lanca(FOGO, PackedFloat32Array([1])) == NADA)
 	confere("campo inválido", Elementos.inicia(3, 3, PackedFloat32Array([1])) == 0)
 
+	# raio na célula que já é tempestade ainda corre para a água encostada nela
+	campo(0.0)
+	var ponto := PackedFloat32Array([10.5, 10.5, 0.0])
+	Elementos.lanca(AGUA, ponto)
+	Elementos.lanca(RAIO, ponto)
+	Elementos.lanca(AGUA, PackedFloat32Array([11.5, 10.5, 0.0]))
+	Elementos.lanca(RAIO, ponto)
+	confere("tempestade conduz para a água ao lado", quantos(TEMPESTADE) == 2 and quantos(AGUA) == 0, [quantos(TEMPESTADE), quantos(AGUA)])
+
 	# corpo: dano por segundo exato, lentidão, trava e fim
 	campo(0.0)
 	var longe := PackedFloat32Array([-5, -5])

@@ -121,7 +121,7 @@ func tem_janela() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not get_tree().paused and not _is_prompt_blocking() and not scene_transitioning and not tem_janela():
+	if not tem_janela():
 		mapa.mandinga.passo(delta)
 	super(delta)
 	mostra_capanga()

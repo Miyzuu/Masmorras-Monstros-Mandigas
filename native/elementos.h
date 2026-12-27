@@ -150,7 +150,8 @@ static void conduz(int x, int y) {
 		c.resta = REGRAS[TEMPESTADE].chao;
 		fila.push_back(j * larg + i);
 	};
-	visita(x, y);
+	if (!dentro(x, y)) return;
+	fila.push_back(y * larg + x); // a atingida conduz mesmo que já fosse tempestade
 	for (size_t k = 0; k < fila.size(); k++) {
 		int i = fila[k] % larg, j = fila[k] / larg;
 		visita(i + 1, j); visita(i - 1, j); visita(i, j + 1); visita(i, j - 1);
