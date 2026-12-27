@@ -1,74 +1,40 @@
 class_name RealtimeHUD
 extends Control
 
-const HUD_CHROME_ATLAS: Texture2D = preload("res://assets/art/ui/hud_v5/hud_v5_chrome_768.png")
 const HUD_CONTENT_ATLAS: Texture2D = preload("res://assets/art/ui/hud_v5/hud_v5_content_768.png")
-
-const DESIGN_CANVAS_SIZE := Vector2(768.0, 512.0)
-const SCREEN_MARGIN := 8.0
-const LOWER_HUD_RECT := Rect2(8.0, 346.0, 752.0, 142.0)
-const MAIN_PANEL_POSITION := Vector2(220.0, 346.0)
-const MAIN_PANEL_SIZE := Vector2(280.0, 142.0)
-const EQUIPMENT_PANEL_POSITION := Vector2(8.0, 346.0)
-const PORTRAIT_PANEL_POSITION := Vector2(112.0, 346.0)
-const GRID_PANEL_POSITION := Vector2(500.0, 346.0)
-const MINIMAP_POSITION := Vector2(632.0, 346.0)
-const POTION_POSITION := Vector2(72.0, 444.0)
-const BAR_SIZE := Vector2(264.0, 20.0)
-const Q_SLOT_SIZE := Vector2(88.0, 72.0)
-const E_SLOT_SIZE := Vector2(80.0, 72.0)
-const R_SLOT_SIZE := Vector2(88.0, 72.0)
-const ARMOR_CELL_STEP := 36.0
-const POTION_SLOT_SIZE := Vector2(40.0, 44.0)
-const TOP_INFO_SIZE := Vector2(280.0, 72.0)
-const PLACEHOLDER_SLOT_COUNT := 6
-const MEDALLION_PLACEHOLDER := "—"
-const MINIMAP_SIZE := Vector2(128.0, 142.0)
+const Retrato := preload("res://retrato.gd")
+const DESIGN_CANVAS_SIZE := Vector2(768, 512)
+# Conjunto à esquerda: retrato, habilidades sobre vida e mana, itens e ouro. Minimapa à direita.
+const RETRATO := Vector2(54, 460)
+const LEVEL_BUTTON_RECT := Rect2(14, 420, 80, 84)
+const HABILIDADES := Rect2(86, 402, 236, 104)
+const ITENS := Rect2(328, 402, 108, 104)
+const SETA := Rect2(33, 402, 42, 15) # abre e fecha o menu da armadura
+const ARMADURA := Rect2(14, 262, 136, 136)
+const ARQUIVO := "user://hud.cfg" # lembra se o menu ficou aberto
+const GOLD_BUTTON_RECT := Rect2(334, 484, 96, 18)
+const MAPA := Rect2(652, 396, 104, 104)
+const MAPA_CELULAS := 6.0 # do centro à borda do minimapa
 const LEVEL_HIGHLIGHT_DURATION := 0.6
-const GOLD_BUTTON_RECT := Rect2(508.0, 444.0, 108.0, 32.0)
-const LEVEL_BUTTON_RECT := Rect2(120.0, 352.0, 96.0, 122.0)
-const XP_TRACK_RECT := Rect2(124.0, 382.0, 10.0, 88.0)
 
-const CHROME_EQUIPMENT_PANEL := Rect2(2.0, 2.0, 58.0, 142.0)
-const CHROME_PORTRAIT_LEVEL_PANEL := Rect2(64.0, 2.0, 108.0, 142.0)
-const CHROME_COMBAT_PANEL := Rect2(176.0, 2.0, 280.0, 142.0)
-const CHROME_GRID_GOLD_PANEL := Rect2(460.0, 2.0, 124.0, 142.0)
-const CHROME_MINIMAP_PANEL := Rect2(588.0, 2.0, 128.0, 142.0)
-const CHROME_WORLD_INFO := Rect2(2.0, 148.0, 280.0, 72.0)
-const CHROME_POTION_PANEL := Rect2(286.0, 148.0, 40.0, 44.0)
-const CHROME_NEXT_WEAPON_POPUP := Rect2(330.0, 148.0, 38.0, 17.0)
-
-const CONTENT_SUN := Rect2(2.0, 2.0, 20.0, 20.0)
-const CONTENT_CLOCK := Rect2(26.0, 2.0, 20.0, 20.0)
-const CONTENT_REGION := Rect2(50.0, 2.0, 28.0, 28.0)
-const CONTENT_HEART := Rect2(82.0, 2.0, 18.0, 18.0)
-const CONTENT_MANA := Rect2(104.0, 2.0, 14.0, 18.0)
-const CONTENT_COIN := Rect2(136.0, 2.0, 18.0, 18.0)
-const CONTENT_RIFLE := Rect2(158.0, 2.0, 48.0, 22.0)
-const CONTENT_PEIXEIRA := Rect2(210.0, 2.0, 48.0, 22.0)
-const CONTENT_ARROWS := Rect2(262.0, 2.0, 12.0, 11.0)
-const CONTENT_ARMOR := [
-	Rect2(278.0, 2.0, 28.0, 28.0),
-	Rect2(310.0, 2.0, 28.0, 28.0),
-	Rect2(342.0, 2.0, 28.0, 28.0),
-	Rect2(374.0, 2.0, 28.0, 28.0),
-]
-const CONTENT_POTION := Rect2(406.0, 2.0, 24.0, 30.0)
-const CONTENT_PORTRAIT := Rect2(434.0, 2.0, 68.0, 68.0)
 const CONTENT_MAP := Rect2(506.0, 2.0, 112.0, 112.0)
-const CONTENT_RIFLE_MINI := Rect2(622.0, 2.0, 18.0, 11.0)
-const CONTENT_PEIXEIRA_MINI := Rect2(644.0, 2.0, 18.0, 11.0)
 
-const COLOR_PANEL := Color("130d09")
-const COLOR_PANEL_INNER := Color("281d14")
-const COLOR_BORDER_BRIGHT := Color("b07d47")
-const COLOR_TEXT := Color("f2dfbd")
-const COLOR_MUTED_TEXT := Color("9e8563")
-const COLOR_HEALTH := Color("b94732")
-const COLOR_MANA := Color("307ad1")
-const COLOR_MAGIC := Color("44d6b3")
-const COLOR_LOCKED := Color(0.12, 0.09, 0.07, 1.0)
+const PECAS := {"head": "Cabeça", "chest": "Busto", "legs": "Pernas", "feet": "Pés"}
 
+const COLOR_PANEL := Color("1b120eea")
+const COLOR_BORDER := Color("af8050")
+const COLOR_GOLD := Color("ffcd7e")
+const COLOR_TEXT := Color("fff2d6")
+const COLOR_MUTED_TEXT := Color("d6bc99")
+const COLOR_HEALTH := Color("c3432e")
+const COLOR_MANA := Color("2474b7")
+const COLOR_ENERGIA := Color("e0ac1c")
+const COLOR_MAGIC := Color("5de1c1")
+
+var terrain: Texture2D
+var player_uv := Vector2.ZERO
+var facing := Vector2.UP
+var entrance_uv := Vector2.ZERO
 var player_hp := 100
 var player_max_hp := 100
 var mana := 100
@@ -85,6 +51,11 @@ var reload_remaining := 0.0
 var reload_duration := 1.5
 var level_highlight_remaining := 0.0
 var interface_scale := 1.0
+var drawn_time := ""
+var retrato := Retrato.new()
+var foto := CanvasTexture.new() # o retrato encolhe com suavidade; o minimapa continua em pixels
+var armadura_aberta := false
+var abertura := 0.0 # 0 recolhido, 1 aberto
 
 
 func _ready() -> void:
@@ -94,16 +65,49 @@ func _ready() -> void:
 	add_to_group("interface_scalable")
 	apply_interface_settings(SaveManager.interface_scale, SaveManager.interface_icons_visible)
 	GameState.level_up.connect(_on_level_up)
+	GameState.equipment_changed.connect(queue_redraw)
+	add_child(retrato)
+	foto.diffuse_texture = retrato.get_texture()
+	foto.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var guardado := ConfigFile.new()
+	if guardado.load(ARQUIVO) == OK:
+		armadura_aberta = guardado.get_value("hud", "armadura_aberta", false)
+	abertura = float(armadura_aberta)
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	var changed := false
+	var changed := drawn_time != Relogio.texto()
 	if level_highlight_remaining > 0.0:
 		level_highlight_remaining = maxf(0.0, level_highlight_remaining - maxf(0.0, delta))
 		changed = true
+	if abertura != float(armadura_aberta):
+		abertura = move_toward(abertura, float(armadura_aberta), delta / 0.16)
+		changed = true
 	if changed:
 		queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and get_armor_button_rect().has_point(event.position):
+			alterna_armadura()
+			get_viewport().set_input_as_handled()
+		elif armadura_aberta and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and (get_global_transform() * Rect2(_canvas_offset() + ARMADURA.position, ARMADURA.size)).has_point(event.position):
+			get_viewport().set_input_as_handled() # senão o clique manda o Lampião andar
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.keycode == KEY_C:
+		alterna_armadura()
+		get_viewport().set_input_as_handled()
+
+
+func alterna_armadura() -> void:
+	armadura_aberta = not armadura_aberta
+	var guarda := ConfigFile.new()
+	guarda.set_value("hud", "armadura_aberta", armadura_aberta)
+	guarda.save(ARQUIVO)
 
 
 func _on_level_up(_levels_gained: int, _new_level: int) -> void:
@@ -124,10 +128,8 @@ func apply_interface_settings(new_scale: float, _icons_visible: bool) -> void:
 
 
 func _apply_scale_position() -> void:
-	var target_bottom := DESIGN_CANVAS_SIZE.y - 4.0
-	var local_bottom := MAIN_PANEL_POSITION.y + MAIN_PANEL_SIZE.y
-	pivot_offset = Vector2(size.x * 0.5, target_bottom)
-	position = Vector2(0.0, (target_bottom - local_bottom) * interface_scale)
+	pivot_offset = Vector2(0, size.y)
+	queue_redraw()
 
 
 func set_hud_state(
@@ -157,256 +159,236 @@ func set_hud_state(
 	lapada_charges = clampi(new_lapada_charges, 0, 3)
 	lapada_ready = new_lapada_ready
 	stunned = new_stunned
+	retrato.rosto.atordoado = stunned
 	reloading = new_reloading
 	reload_remaining = maxf(0.0, new_reload_remaining)
 	reload_duration = maxf(0.01, new_reload_duration)
 	queue_redraw()
 
 
+func place_version(label: Label) -> void:
+	label.text = str(ProjectSettings.get_setting("application/config/version", "V.0.0.0"))
+	label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	label.add_theme_font_size_override("font_size", 8)
+	label.add_theme_constant_override("outline_size", 3)
+	label.offset_left = -92
+	label.offset_right = -12
+	label.offset_top = -12
+	label.offset_bottom = 0
+
+
+func set_map_marker(uv: Vector2, direction: Vector2) -> void:
+	if player_uv != uv or facing != direction:
+		player_uv = uv.clamp(Vector2.ZERO, Vector2.ONE)
+		facing = direction
+		queue_redraw()
+
+
 func get_gold_button_rect() -> Rect2:
-	return _scaled_screen_rect(Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size))
+	return get_global_transform() * Rect2(_canvas_offset() + GOLD_BUTTON_RECT.position, GOLD_BUTTON_RECT.size)
 
 
 func get_level_button_rect() -> Rect2:
-	return _scaled_screen_rect(Rect2(_canvas_offset() + LEVEL_BUTTON_RECT.position, LEVEL_BUTTON_RECT.size))
+	return get_global_transform() * Rect2(_canvas_offset() + LEVEL_BUTTON_RECT.position, LEVEL_BUTTON_RECT.size)
 
 
-func _scaled_screen_rect(rect: Rect2) -> Rect2:
-	return get_global_transform() * rect
-
-
-func _draw() -> void:
-	if size.x <= 0.0 or size.y <= 0.0:
-		return
-
-	_draw_lower_chrome()
-	_draw_resources()
-	_draw_abilities()
-	_draw_portrait_and_level()
-	_draw_armor_stack()
-	_draw_potion_slot()
-	_draw_gold()
-	_draw_static_minimap()
-	_draw_top_info()
+func get_armor_button_rect() -> Rect2:
+	return get_global_transform() * Rect2(_canvas_offset() + SETA.position, SETA.size)
 
 
 func _canvas_offset() -> Vector2:
-	return Vector2(
-		floor((size.x - DESIGN_CANVAS_SIZE.x) * 0.5),
-		floor(size.y - DESIGN_CANVAS_SIZE.y)
-	)
+	return Vector2(0, size.y - DESIGN_CANVAS_SIZE.y)
 
 
-func _main_panel_rect() -> Rect2:
-	return Rect2(_canvas_offset() + MAIN_PANEL_POSITION, MAIN_PANEL_SIZE)
+func _draw() -> void:
+	if size.x <= 0 or size.y <= 0:
+		return
+	_draw_sombreado()
+	_draw_top_info()
+	draw_set_transform(_canvas_offset())
+	_draw_abilities()
+	_draw_resources()
+	_draw_energia()
+	_draw_items()
+	_draw_armor()
+	# a escala parte do canto esquerdo: o minimapa compensa para seguir colado à direita
+	draw_set_transform(Vector2(size.x / interface_scale - DESIGN_CANVAS_SIZE.x, _canvas_offset().y))
+	_draw_minimap()
+	draw_set_transform(Vector2.ZERO)
 
 
-func _lower_hud_rect() -> Rect2:
-	return Rect2(_canvas_offset() + LOWER_HUD_RECT.position, LOWER_HUD_RECT.size)
-
-
-func _top_info_rect() -> Rect2:
-	var screen_position := Vector2(_canvas_offset().x + SCREEN_MARGIN, SCREEN_MARGIN)
-	return Rect2(get_global_transform().affine_inverse() * screen_position, TOP_INFO_SIZE)
-
-
-func _draw_chrome(source_rect: Rect2, destination_rect: Rect2) -> void:
-	draw_texture_rect_region(HUD_CHROME_ATLAS, destination_rect, source_rect)
-
-
-func _draw_content(source_rect: Rect2, destination_rect: Rect2, tint: Color = Color.WHITE) -> void:
-	draw_texture_rect_region(HUD_CONTENT_ATLAS, destination_rect, source_rect, tint)
-
-
-func _draw_panel_chrome(source_rect: Rect2, destination_rect: Rect2) -> void:
-	draw_rect(destination_rect, COLOR_PANEL, true)
-	_draw_chrome(source_rect, destination_rect)
-
-
-func _draw_lower_chrome() -> void:
-	var origin := _canvas_offset()
-	_draw_panel_chrome(CHROME_EQUIPMENT_PANEL, Rect2(origin + EQUIPMENT_PANEL_POSITION, CHROME_EQUIPMENT_PANEL.size))
-	_draw_panel_chrome(CHROME_POTION_PANEL, Rect2(origin + POTION_POSITION, CHROME_POTION_PANEL.size))
-	_draw_panel_chrome(CHROME_PORTRAIT_LEVEL_PANEL, Rect2(origin + PORTRAIT_PANEL_POSITION, CHROME_PORTRAIT_LEVEL_PANEL.size))
-	_draw_panel_chrome(CHROME_COMBAT_PANEL, _main_panel_rect())
-	_draw_panel_chrome(CHROME_GRID_GOLD_PANEL, Rect2(origin + GRID_PANEL_POSITION, CHROME_GRID_GOLD_PANEL.size))
-	_draw_panel_chrome(CHROME_MINIMAP_PANEL, Rect2(origin + MINIMAP_POSITION, CHROME_MINIMAP_PANEL.size))
+## Escurece de leve o alto e o pé da tela: a leitura não depende de caixas.
+func _draw_sombreado() -> void:
+	var tela := get_global_transform().affine_inverse() * get_viewport_rect()
+	var claro := Color(0.05, 0.03, 0.02, 0.0)
+	for faixa: Array in [[tela.position.y, tela.position.y + 76.0, 0.6], [tela.end.y, tela.end.y - 118.0, 0.5]]:
+		var escuro := Color(claro, faixa[2])
+		draw_polygon(
+			PackedVector2Array([Vector2(tela.position.x, faixa[0]), Vector2(tela.end.x, faixa[0]), Vector2(tela.end.x, faixa[1]), Vector2(tela.position.x, faixa[1])]),
+			PackedColorArray([escuro, escuro, claro, claro])
+		)
 
 
 func _draw_top_info() -> void:
-	var panel_rect := _top_info_rect()
-	var origin := panel_rect.position
-	_draw_panel_chrome(CHROME_WORLD_INFO, panel_rect)
-	_draw_content(CONTENT_SUN, Rect2(origin + Vector2(28.0, 18.0), CONTENT_SUN.size))
-	_draw_content(CONTENT_CLOCK, Rect2(origin + Vector2(28.0, 42.0), CONTENT_CLOCK.size))
-	_draw_content(CONTENT_REGION, Rect2(origin + Vector2(160.0, 20.0), CONTENT_REGION.size))
-	_draw_left_text(Rect2(origin + Vector2(56.0, 16.0), Vector2(84.0, 20.0)), "CLIMA SECO", 11, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(56.0, 40.0), Vector2(84.0, 20.0)), "HORA 06:00", 11, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(194.0, 15.0), Vector2(70.0, 18.0)), "REGIÃO", 9, COLOR_TEXT)
-	_draw_left_text(Rect2(origin + Vector2(194.0, 37.0), Vector2(70.0, 18.0)), "SERTÃO", 9, COLOR_TEXT)
+	draw_set_transform(get_global_transform().affine_inverse() * Vector2(14, 12))
+	drawn_time = Relogio.texto()
+	var dia := Relogio.hora >= 6.0 and Relogio.hora < 18.0
+	ItemVisuals.draw_icon(self, Rect2(-2, -2, 24, 24), ItemVisuals.SOL if dia else ItemVisuals.LUA)
+	ItemVisuals.draw_icon(self, Rect2(24, -2, 24, 24), ItemVisuals.RELOGIO)
+	_draw_clock_hands(Vector2(36, 10))
+	MenuVisual.texto(self, Rect2(54, -1, 70, 22), drawn_time, 18, COLOR_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(1, 24, 150, 14), "Sertão · Clima seco", 10, COLOR_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_portrait_and_level() -> void:
-	var origin := _canvas_offset()
-	var progress: Dictionary = GameState.get_level_progress()
-	var level_text := "NV. %d · MÁX." % int(progress["level"])
-	if not bool(progress["maximum"]):
-		level_text = "NV. %d · %d/%d" % [progress["level"], progress["current"], progress["required"]]
-	var level_color := COLOR_MAGIC if level_highlight_remaining > 0.0 else COLOR_TEXT
-	_draw_left_text(Rect2(origin + Vector2(124.0, 360.0), Vector2(92.0, 16.0)), level_text, 10, level_color)
-	var track := Rect2(origin + XP_TRACK_RECT.position, XP_TRACK_RECT.size)
-	draw_rect(track, COLOR_PANEL_INNER, true)
-	draw_rect(track, COLOR_BORDER_BRIGHT, false, 1.0)
-	var fill_height: float = floor(track.size.y * clampf(float(progress["ratio"]), 0.0, 1.0))
-	if fill_height > 0.0:
-		draw_rect(Rect2(track.position + Vector2(1.0, track.size.y - fill_height), Vector2(track.size.x - 2.0, fill_height - 1.0)), COLOR_MAGIC, true)
-	if GameState.attribute_points_available > 0:
-		_draw_centered_text(Rect2(origin + Vector2(194.0, 356.0), Vector2(18.0, 18.0)), "+", 14, COLOR_MAGIC)
-	_draw_content(CONTENT_PORTRAIT, Rect2(origin + Vector2(142.0, 394.0), CONTENT_PORTRAIT.size))
+func _draw_clock_hands(center: Vector2) -> void:
+	draw_line(center, center + Vector2.from_angle((Relogio.hora / 12.0 - 0.25) * TAU) * 4.5, COLOR_PANEL, 2.0, true)
+	draw_line(center, center + Vector2.from_angle((fmod(Relogio.hora, 1.0) - 0.25) * TAU) * 7.0, COLOR_PANEL, 1.2, true)
 
 
 func _draw_resources() -> void:
-	var origin := _canvas_offset()
-	var health_rect := Rect2(origin + Vector2(228.0, 356.0), BAR_SIZE)
-	var mana_rect := Rect2(origin + Vector2(228.0, 380.0), BAR_SIZE)
-	_draw_fill(health_rect, float(player_hp) / float(player_max_hp), COLOR_HEALTH)
-	_draw_fill(mana_rect, float(mana) / float(mana_max), COLOR_MANA)
-	_draw_content(CONTENT_HEART, Rect2(origin + Vector2(232.0, 357.0), CONTENT_HEART.size))
-	_draw_content(CONTENT_MANA, Rect2(origin + Vector2(234.0, 381.0), CONTENT_MANA.size))
-	_draw_centered_text(health_rect, "VIDA  %d / %d" % [player_hp, player_max_hp], 12, COLOR_TEXT)
-	_draw_centered_text(mana_rect, "MANA  %d / %d" % [mana, mana_max], 12, COLOR_TEXT)
+	var progress := GameState.get_level_progress()
+	var points := GameState.attribute_points_available
+	var highlight := level_highlight_remaining > 0 or points > 0
+	# a experiência corre em volta do retrato
+	draw_circle(RETRATO, 42, COLOR_PANEL)
+	draw_arc(RETRATO, 39, 0, TAU, 64, Color("4a3524"), 4.0, true)
+	if progress.ratio > 0.0:
+		draw_arc(RETRATO, 39, PI / 2, PI / 2 + TAU * progress.ratio, 64, COLOR_MAGIC, 4.0, true)
+	draw_circle(RETRATO, 36, Color("6b4a30"))
+	MenuVisual.imagem(self, Rect2(RETRATO - Vector2(36, 36), Vector2(72, 72)), foto, Rect2(0, 0, 1, 1), 36.0)
+	var nivel := RETRATO + Vector2(0, 34)
+	draw_circle(nivel, 11, COLOR_MAGIC if highlight else COLOR_BORDER)
+	draw_circle(nivel, 9.5, Color(COLOR_PANEL, 1.0))
+	MenuVisual.texto(self, Rect2(nivel - Vector2(12, 10), Vector2(24, 19)), str(progress.level), 12, COLOR_MAGIC if highlight else COLOR_GOLD)
+	if points > 0: # pontos para distribuir, como o "+" do LoL
+		var mais := Rect2(RETRATO.x - 32, lerpf(SETA.position.y, ARMADURA.position.y, abertura) - 22, 64, 18)
+		MenuVisual.painel(self, mais, COLOR_PANEL, COLOR_MAGIC, 9.0)
+		MenuVisual.texto(self, mais, "O  +%d" % points, 11, COLOR_MAGIC)
+	var vida := Rect2(HABILIDADES.position + Vector2(16, 53), Vector2(HABILIDADES.size.x - 26, 16))
+	MenuVisual.medidor(self, vida, float(player_hp) / player_max_hp, COLOR_HEALTH)
+	MenuVisual.texto(self, vida, "%d / %d" % [player_hp, player_max_hp], 12, Color.WHITE)
+	var azul := Rect2(vida.position + Vector2(0, 19), Vector2(vida.size.x, 12))
+	MenuVisual.medidor(self, azul, float(mana) / mana_max, COLOR_MANA)
+	MenuVisual.texto(self, azul, "%d / %d" % [mana, mana_max], 10, Color.WHITE)
 
 
-func _draw_fill(rect: Rect2, ratio: float, fill_color: Color) -> void:
-	var inner_rect := rect.grow(-3.0)
-	draw_rect(inner_rect, COLOR_PANEL_INNER, true)
-	var clamped_ratio := clampf(ratio, 0.0, 1.0)
-	if clamped_ratio > 0.0:
-		draw_rect(Rect2(inner_rect.position, Vector2(inner_rect.size.x * clamped_ratio, inner_rect.size.y)), fill_color, true)
+## Abaixo da mana. Gasta ao esquivar e em corrida longa: as regras estão em combate.gd.
+func _draw_energia() -> void:
+	var r := Rect2(HABILIDADES.position + Vector2(16, 87), Vector2(HABILIDADES.size.x - 26, 12))
+	MenuVisual.medidor(self, r, GameState.energia / GameState.ENERGIA_MAX, COLOR_ENERGIA)
+	MenuVisual.texto(self, r, "%d / %d" % [floori(GameState.energia), GameState.ENERGIA_MAX], 10, Color.WHITE)
+
+
+## Espaço de habilidade. "falta" é a parte da espera que ainda resta: a sombra gira até sumir.
+func _action(index: int, pronta := false, falta := 0.0) -> Rect2:
+	var r := Rect2(HABILIDADES.position + Vector2(20 + index * 53, 6), Vector2(44, 42))
+	MenuVisual.painel(self, r, Color("2a1c14"), COLOR_MAGIC if pronta else COLOR_BORDER, 9.0, 2)
+	if falta > 0.0:
+		var sombra := PackedVector2Array([r.get_center()])
+		for i in 33:
+			var d := Vector2.from_angle(-PI / 2 + TAU * lerpf(1.0 - falta, 1.0, i / 32.0))
+			sombra.append(r.get_center() + (d * 40.0).clamp(-r.size * 0.5 + Vector2(2, 2), r.size * 0.5 - Vector2(2, 2)))
+		draw_colored_polygon(sombra, Color(0, 0, 0, 0.75))
+	return r
+
+
+## Por cima do desenho: a tecla e, atordoado, o véu escuro.
+func _tecla(r: Rect2, key: String) -> void:
+	if stunned:
+		MenuVisual.cheio(self, r, Color(0.03, 0.02, 0.015, 0.65), 9.0)
+	MenuVisual.tecla(self, Rect2(r.position + Vector2(-3, -3), Vector2(15, 15)), key, COLOR_MUTED_TEXT if stunned else COLOR_GOLD)
 
 
 func _draw_abilities() -> void:
-	var origin := _canvas_offset()
-	var q_rect := Rect2(origin + Vector2(228.0, 404.0), Q_SLOT_SIZE)
-	var e_rect := Rect2(origin + Vector2(320.0, 404.0), E_SLOT_SIZE)
-	var r_rect := Rect2(origin + Vector2(404.0, 404.0), R_SLOT_SIZE)
-
-	_draw_weapon_slot(q_rect)
-	_draw_ability_slot(e_rect, "E", "LAPADA", "", 11)
-	_draw_lapada_pips(e_rect)
-	_draw_centered_text(Rect2(e_rect.position + Vector2(6.0, 57.0), Vector2(e_rect.size.x - 12.0, 11.0)), "%d / 3" % lapada_charges, 9, COLOR_MAGIC if lapada_ready else COLOR_MUTED_TEXT)
-	var reload_detail := "%.1f s" % reload_remaining if reloading else "RESERVA %d" % rifle_reserve_ammo
-	_draw_ability_slot(r_rect, "R", "RECARREGAR", reload_detail, 9)
-	_draw_reload_progress(r_rect)
-
-
-func _next_weapon_name(current_weapon: String) -> String:
-	return "PEIXEIRA" if current_weapon == "RIFLE" else "RIFLE"
-
-
-func _draw_weapon_slot(rect: Rect2) -> void:
-	var origin := _canvas_offset()
-	var next_weapon := _next_weapon_name(weapon_name)
-	var next_weapon_icon: Rect2 = CONTENT_PEIXEIRA_MINI if next_weapon == "PEIXEIRA" else CONTENT_RIFLE_MINI
-	var content_tint := COLOR_MUTED_TEXT if stunned else Color.WHITE
-	var text_color := COLOR_MUTED_TEXT if stunned else COLOR_TEXT
-	_draw_centered_text(Rect2(rect.position + Vector2(4.0, 4.0), Vector2(16.0, 16.0)), "Q", 11, text_color)
-	_draw_chrome(CHROME_NEXT_WEAPON_POPUP, Rect2(origin + Vector2(274.0, 408.0), CHROME_NEXT_WEAPON_POPUP.size))
-	_draw_content(next_weapon_icon, Rect2(origin + Vector2(277.0, 411.0), next_weapon_icon.size), content_tint)
-	_draw_content(CONTENT_ARROWS, Rect2(origin + Vector2(297.0, 411.0), CONTENT_ARROWS.size), content_tint)
-	if weapon_name == "RIFLE":
-		_draw_content(CONTENT_RIFLE, Rect2(origin + Vector2(240.0, 426.0), CONTENT_RIFLE.size), content_tint)
-		_draw_centered_text(Rect2(origin + Vector2(236.0, 450.0), Vector2(72.0, 12.0)), "RIFLE", 9, text_color)
-		_draw_centered_text(Rect2(origin + Vector2(236.0, 463.0), Vector2(72.0, 11.0)), "%d / %d" % [rifle_ammo, rifle_ammo_max], 9, text_color)
-	else:
-		_draw_content(CONTENT_PEIXEIRA, Rect2(origin + Vector2(240.0, 426.0), CONTENT_PEIXEIRA.size), content_tint)
-		_draw_centered_text(Rect2(origin + Vector2(236.0, 450.0), Vector2(72.0, 12.0)), "PEIXEIRA", 9, text_color)
+	MenuVisual.painel(self, HABILIDADES, COLOR_PANEL, COLOR_BORDER, 14.0)
+	var rifle := weapon_name == "RIFLE"
+	var r := _action(0)
+	ItemVisuals.draw_icon(self, Rect2(r.position + Vector2(3, 8 if rifle else 13), Vector2(38, 19)), ItemVisuals.RIFLE if rifle else ItemVisuals.PEIXEIRA)
+	if rifle:
+		for i in rifle_ammo_max: # uma cápsula por bala do pente
+			MenuVisual.cheio(self, Rect2(r.position + Vector2(8 + i * 6, 30), Vector2(4, 8)), COLOR_GOLD if i < rifle_ammo else Color("5c4632"))
+	_tecla(r, "Q")
+	r = _action(1, lapada_ready)
+	ItemVisuals.draw_icon(self, Rect2(r.position + Vector2(8, 3), Vector2(29, 29)), ItemVisuals.TAPA, Color.WHITE if lapada_ready else Color(0.5, 0.46, 0.43))
+	for i in 3: # uma marca por carga
+		MenuVisual.cheio(self, Rect2(r.position + Vector2(8 + i * 10, 33), Vector2(8, 4)), COLOR_MAGIC if i < lapada_charges else Color("5c4632"))
+	_tecla(r, "E")
+	r = _action(2, false, reload_remaining / reload_duration if reloading else 0.0)
+	ItemVisuals.draw_icon(self, Rect2(r.position + Vector2(10, 3), Vector2(24, 24)), ItemVisuals.BALAS)
+	MenuVisual.texto(self, Rect2(r.position + Vector2(0, 23), Vector2(44, 18)), "%.1f" % reload_remaining if reloading else str(rifle_reserve_ammo), 13, COLOR_MAGIC if reloading else COLOR_TEXT)
+	_tecla(r, "R")
+	r = _action(3)
+	var count := GameState.get_item_count(GameState.ITEM_HEALTH_POTION)
+	ItemVisuals.draw_item(self, Rect2(r.position + Vector2(5, 4), Vector2(33, 33)), GameState.ITEM_HEALTH_POTION)
+	if count == 0:
+		MenuVisual.cheio(self, r.grow(-2), Color(0.1, 0.07, 0.05, 0.6), 8.0)
+	MenuVisual.texto(self, Rect2(r.position + Vector2(20, 24), Vector2(21, 16)), str(count), 13, COLOR_TEXT if count else COLOR_MUTED_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_tecla(r, "F")
+	if stunned:
+		var aviso := Rect2(HABILIDADES.get_center().x - 50, 374, 116, 22)
+		MenuVisual.painel(self, aviso, COLOR_PANEL, MenuVisual.PERIGO, 11.0)
+		MenuVisual.texto(self, aviso, "ATORDOADO", 12, MenuVisual.PERIGO.lightened(0.3))
 
 
-func _draw_ability_slot(
-	rect: Rect2,
-	key_text: String,
-	ability_text: String,
-	detail_text: String,
-	ability_font_size: int
-) -> void:
-	var text_color := COLOR_MUTED_TEXT if stunned else COLOR_TEXT
-	_draw_centered_text(Rect2(rect.position + Vector2(4.0, 4.0), Vector2(16.0, 16.0)), key_text, 11, text_color)
-	_draw_centered_text(Rect2(rect.position + Vector2(6.0, 22.0), Vector2(rect.size.x - 12.0, 16.0)), ability_text, ability_font_size, text_color)
-	if not detail_text.is_empty():
-		_draw_centered_text(Rect2(rect.position + Vector2(6.0, 48.0), Vector2(rect.size.x - 12.0, 14.0)), detail_text, 9, COLOR_MUTED_TEXT)
+## Seis espaços só para consumíveis; a Poção de Vida fica no F. Embaixo, o ouro abre a loja.
+func _draw_items() -> void:
+	MenuVisual.painel(self, ITENS, COLOR_PANEL, COLOR_BORDER, 14.0)
+	var itens: Array = GameState.inventory.filter(func(e: Dictionary) -> bool:
+		return GameState.get_item_kind(e["item_id"]) == "consumable" and e["item_id"] != GameState.ITEM_HEALTH_POTION)
+	for i in 6:
+		var r := Rect2(ITENS.position + Vector2(7 + i % 3 * 32, 7 + i / 3 * 36), Vector2(30, 33))
+		var item: String = itens[i]["item_id"] if i < itens.size() else ""
+		MenuVisual.painel(self, r, Color("2a1c14"), COLOR_BORDER if item else Color(COLOR_BORDER, 0.35), 7.0)
+		if item:
+			ItemVisuals.draw_item(self, r.grow(-3), item)
+			MenuVisual.texto(self, Rect2(r.end - Vector2(20, 15), Vector2(18, 14)), str(itens[i].get("quantity", 1)), 11, COLOR_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	MenuVisual.painel(self, GOLD_BUTTON_RECT, Color("2a1c14"), COLOR_GOLD.darkened(0.3), 9.0)
+	ItemVisuals.draw_item(self, Rect2(GOLD_BUTTON_RECT.position + Vector2(4, 1), Vector2(16, 16)), GameState.ITEM_COIN)
+	MenuVisual.texto(self, GOLD_BUTTON_RECT.grow_individual(-24, 0, -20, 0), str(GameState.gold_score), 12, COLOR_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	if terrain != null:
+		MenuVisual.tecla(self, Rect2(GOLD_BUTTON_RECT.end - Vector2(18, 16), Vector2(15, 14)), "P")
 
 
-func _draw_lapada_pips(slot_rect: Rect2) -> void:
-	for index in range(3):
-		if lapada_charges > index:
-			draw_circle(slot_rect.position + Vector2(26.0 + float(index) * 14.0, 46.0), 3.0, COLOR_MAGIC)
-
-
-func _draw_reload_progress(slot_rect: Rect2) -> void:
-	if not reloading:
+## Seta sobre o retrato e, aberta, as quatro peças vestidas. C ou clique abre e fecha.
+func _draw_armor() -> void:
+	MenuVisual.painel(self, SETA, COLOR_PANEL, COLOR_BORDER, 7.0)
+	var meio := SETA.position + Vector2(13, 7.5)
+	var ponta := lerpf(-3.0, 3.0, abertura) # para cima recolhido, para baixo aberto
+	draw_polyline(PackedVector2Array([meio + Vector2(-5, -ponta), meio + Vector2(0, ponta), meio + Vector2(5, -ponta)]), COLOR_GOLD, 2.0, true)
+	MenuVisual.tecla(self, Rect2(SETA.position + Vector2(24, 1), Vector2(14, 13)), "C")
+	if abertura <= 0.0:
 		return
-	var progress := 1.0 - clampf(reload_remaining / reload_duration, 0.0, 1.0)
-	var progress_back := Rect2(slot_rect.position + Vector2(6.0, slot_rect.size.y - 8.0), Vector2(slot_rect.size.x - 12.0, 3.0))
-	draw_rect(progress_back, COLOR_LOCKED, true)
-	draw_rect(
-		Rect2(progress_back.position, Vector2(progress_back.size.x * progress, progress_back.size.y)),
-		COLOR_MAGIC,
-		true
-	)
+	var altura := ARMADURA.size.y * abertura
+	var caixa := Rect2(ARMADURA.position.x, ARMADURA.end.y - altura, ARMADURA.size.x, altura)
+	MenuVisual.painel(self, caixa, COLOR_PANEL, COLOR_BORDER, 12.0)
+	if abertura < 1.0:
+		return
+	MenuVisual.texto(self, Rect2(caixa.position + Vector2(10, 4), Vector2(80, 16)), "Armadura", 11, COLOR_GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(caixa.position + Vector2(56, 4), Vector2(70, 16)), "Defesa %d" % GameState.get_defense_points(), 10, COLOR_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in GameState.ARMOR_SLOTS.size():
+		var slot: String = GameState.ARMOR_SLOTS[i]
+		var item: String = GameState.get_equipped_item(slot)
+		var r := Rect2(caixa.position + Vector2(8, 22 + i * 28), Vector2(26, 26))
+		MenuVisual.painel(self, r, Color("2a1c14"), COLOR_BORDER if item else Color(COLOR_BORDER, 0.35), 6.0)
+		if item:
+			ItemVisuals.draw_item(self, r.grow(-1), item)
+		MenuVisual.texto(self, Rect2(r.end.x + 8, r.position.y, 54, 26), PECAS[slot], 11, COLOR_TEXT if item else COLOR_MUTED_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.texto(self, Rect2(r.end.x + 50, r.position.y, 42, 26), "+%d" % GameState.get_item_definition(item)["defense"] if item else "vazio", 11, COLOR_MAGIC if item else Color(COLOR_MUTED_TEXT, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-func _draw_armor_stack() -> void:
-	var origin := _canvas_offset()
-	for index in range(4):
-		var armor_slot := str(GameState.ARMOR_SLOTS[index])
-		if GameState.is_armor_slot_equipped(armor_slot):
-			var armor_icon: Rect2 = CONTENT_ARMOR[index]
-			var icon_rect := Rect2(origin + Vector2(23.0, 349.0 + float(index) * ARMOR_CELL_STEP), armor_icon.size)
-			_draw_content(armor_icon, icon_rect)
-
-
-func _draw_potion_slot() -> void:
-	var potion_count := GameState.get_item_count(GameState.ITEM_HEALTH_POTION)
-	var has_potion := potion_count > 0
-	var slot_rect := Rect2(_canvas_offset() + POTION_POSITION, POTION_SLOT_SIZE)
-	_draw_content(CONTENT_POTION, Rect2(slot_rect.position + Vector2(8.0, 5.0), CONTENT_POTION.size), Color.WHITE if has_potion else COLOR_MUTED_TEXT)
-	var key_rect := Rect2(slot_rect.position + Vector2(2.0, 1.0), Vector2(14.0, 13.0))
-	_draw_centered_text(key_rect, "F", 9, COLOR_TEXT if has_potion else COLOR_MUTED_TEXT)
-	var count_rect := Rect2(slot_rect.position + Vector2(15.0, 28.0), Vector2(23.0, 13.0))
-	_draw_centered_text(
-		count_rect,
-		"×%d" % potion_count,
-		10,
-		COLOR_TEXT if has_potion else COLOR_MUTED_TEXT
-	)
-
-
-func _draw_gold() -> void:
-	var origin := _canvas_offset()
-	_draw_content(CONTENT_COIN, Rect2(origin + Vector2(514.0, 451.0), CONTENT_COIN.size))
-	_draw_centered_text(Rect2(origin + Vector2(538.0, 450.0), Vector2(72.0, 20.0)), "OURO %d" % GameState.gold_score, 11, COLOR_TEXT)
-
-
-func _draw_static_minimap() -> void:
-	_draw_content(CONTENT_MAP, Rect2(_canvas_offset() + Vector2(640.0, 356.0), CONTENT_MAP.size))
-
-
-func _draw_left_text(rect: Rect2, text: String, font_size: int, color: Color) -> void:
-	var font := ThemeDB.fallback_font
-	var baseline := rect.position.y + (rect.size.y + float(font_size)) * 0.5 - 2.0
-	draw_string(font, Vector2(rect.position.x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, font_size, color)
-
-
-func _draw_centered_text(rect: Rect2, text: String, font_size: int, color: Color) -> void:
-	var font := ThemeDB.fallback_font
-	var baseline := rect.position.y + (rect.size.y + float(font_size)) * 0.5 - 2.0
-	draw_string(
-		font,
-		Vector2(rect.position.x, baseline),
-		text,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		rect.size.x,
-		font_size,
-		color
-	)
+## Na exploração, o mapa anda com o jogador no centro; a porta fica presa à borda quando está longe.
+func _draw_minimap() -> void:
+	MenuVisual.painel(self, MAPA.grow(4), COLOR_PANEL, COLOR_BORDER, 14.0, 2)
+	if terrain == null:
+		var atlas := HUD_CONTENT_ATLAS.get_size()
+		MenuVisual.imagem(self, MAPA, HUD_CONTENT_ATLAS, Rect2(CONTENT_MAP.position / atlas, CONTENT_MAP.size / atlas))
+		return
+	var alcance := Vector2.ONE * MAPA_CELULAS / terrain.get_size()
+	MenuVisual.imagem(self, MAPA, terrain, Rect2(player_uv - alcance, alcance * 2.0))
+	var centro := MAPA.get_center()
+	var porta := centro + ((entrance_uv - player_uv) / alcance).clamp(Vector2.ONE * -0.84, Vector2.ONE * 0.84) * MAPA.size * 0.5
+	MenuVisual.painel(self, Rect2(porta - Vector2(6, 7), Vector2(12, 14)), COLOR_GOLD, Color("301a10"), 4.0, 2)
+	var side := facing.orthogonal()
+	draw_circle(centro, 8, Color("241712"))
+	draw_colored_polygon(PackedVector2Array([centro + facing * 8, centro - facing * 5 + side * 5, centro - facing * 2, centro - facing * 5 - side * 5]), COLOR_MAGIC)

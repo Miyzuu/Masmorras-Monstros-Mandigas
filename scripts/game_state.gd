@@ -9,6 +9,7 @@ const PLAYER_MAX_HP := 100
 const PLAYER_RESPAWN_RATIO := 0.40
 const DEFAULT_PLAYER_HP := PLAYER_MAX_HP
 const RIFLE_MAGAZINE_CAPACITY := 5
+const ENERGIA_MAX := 100.0
 const DEFAULT_RIFLE_AMMO := RIFLE_MAGAZINE_CAPACITY
 const DEFAULT_RIFLE_RESERVE_AMMO := 10
 const RIFLE_RESERVE_CAPACITY := 20
@@ -189,6 +190,7 @@ var returning_from_combat := false
 var returning_from_dungeon := false
 
 var player_hp := DEFAULT_PLAYER_HP
+var energia := ENERGIA_MAX # não vai no save: recarrega em segundos
 var rifle_ammo := DEFAULT_RIFLE_AMMO
 var rifle_reserve_ammo := DEFAULT_RIFLE_RESERVE_AMMO
 var current_weapon := DEFAULT_WEAPON
@@ -1084,6 +1086,7 @@ func _sanitize_equipped_armor(value: Variant) -> Dictionary:
 
 
 func reset_session() -> void:
+	energia = ENERGIA_MAX
 	reset_god_mode()
 	defeated_encounters.clear()
 	active_encounter_id = ""

@@ -7,10 +7,12 @@ signal health_potion_requested
 signal resumed(paused_duration_usec: int)
 
 const ItemVisualsScript = preload("res://scripts/item_visuals.gd")
+const FUNDO := preload("res://assets/art/ui/menu_fundo.jpg")
+const LAMPIAO := Rect2(895, 225, 310, 640) # onde ele aparece na imagem do menu
 
 const PANEL_SIZE := Vector2(620.0, 460.0)
 const EQUIPMENT_SLOT_SIZE := Vector2(52.0, 52.0)
-const INVENTORY_SLOT_SIZE := Vector2(52.0, 52.0)
+const INVENTORY_SLOT_SIZE := Vector2(72.0, 52.0)
 const INVENTORY_COLUMNS := 4
 const INVENTORY_ROWS := 3
 const SLOT_GAP := 8.0
@@ -20,45 +22,31 @@ const TOAST_BASE_RECT := Rect2(632.0, 64.0, 120.0, 22.0)
 const TOAST_STACK_STEP := 26.0
 const TOAST_ICON_RECT := Rect2(3.0, 3.0, 16.0, 16.0)
 const TOAST_TEXT_RECT := Rect2(22.0, 3.0, 95.0, 16.0)
-const TOAST_FONT_SIZE := 6
+const TOAST_FONT_SIZE := 8
 const QUICK_ICON_SIZE := 32.0
-const QUICK_ICON_TOP := 16.0
+const QUICK_ICON_TOP := 12.0
 const ATTRIBUTES_PANEL_SIZE := Vector2(480.0, 320.0)
 const ATTRIBUTE_ROW_HEIGHT := 42.0
 const ATTRIBUTE_NAMES := {
-	"vigor": "VIGOR",
-	"pontaria": "PONTARIA",
-	"forca": "FORÇA",
-	"velocidade": "VELOCIDADE",
-	"movimento": "MOVIMENTO",
+	"vigor": "Vigor",
+	"pontaria": "Pontaria",
+	"forca": "Força",
+	"velocidade": "Velocidade",
+	"movimento": "Movimento",
 }
 const ATTRIBUTE_EFFECTS := {
-	"vigor": "+10 VIDA",
-	"pontaria": "+5 RIFLE · +5% CRÍT.",
-	"forca": "+5 PEIXEIRA",
-	"velocidade": "-0,05 s PEIXEIRA (MASMORRA)",
+	"vigor": "+10 de vida",
+	"pontaria": "+5 rifle, +5% crítico",
+	"forca": "+5 peixeira",
+	"velocidade": "-0,05 s peixeira (masmorra)",
 	"movimento": "+5 px/s",
 }
 
-const COLOR_OVERLAY := Color(0.015, 0.01, 0.008, 0.82)
-const COLOR_PANEL := Color("281d14")
-const COLOR_PANEL_INNER := Color("352419")
-const COLOR_SLOT := Color("201710")
-const COLOR_SLOT_HOVER := Color("5b3a26")
-const COLOR_BUTTON := Color("74482c")
-const COLOR_BORDER := Color("705033")
-const COLOR_BORDER_BRIGHT := Color("b07d47")
-const COLOR_TEXT := Color("f2dfbd")
-const COLOR_TEXT_DIM := Color("c2a880")
-const COLOR_MAGIC := Color("44d6b3")
-const COLOR_HEALTH := Color("d44838")
-const COLOR_GOLD := Color("e6ad37")
-
 const SLOT_LABELS := {
-	"head": "CABEÇA",
-	"chest": "BUSTO",
-	"legs": "PERNAS",
-	"feet": "PÉS",
+	"head": "Cabeça",
+	"chest": "Busto",
+	"legs": "Pernas",
+	"feet": "Pés",
 }
 
 var inventory_open := false
@@ -135,35 +123,37 @@ func _create_quick_button(label: String, tooltip: String) -> Button:
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = COLOR_PANEL
-	normal.border_color = COLOR_BORDER
-	normal.set_border_width_all(2)
+	normal.bg_color = MenuVisual.PAINEL
+	normal.border_color = MenuVisual.OURO
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(16)
 	var hover := normal.duplicate()
-	hover.bg_color = COLOR_SLOT_HOVER
-	hover.border_color = COLOR_BORDER_BRIGHT
+	hover.bg_color = MenuVisual.REALCE
+	hover.border_color = MenuVisual.OURO
 	var pressed := hover.duplicate()
-	pressed.bg_color = COLOR_BUTTON
+	pressed.bg_color = MenuVisual.REALCE
 	var disabled := normal.duplicate()
-	disabled.bg_color = COLOR_SLOT
-	disabled.border_color = COLOR_PANEL_INNER
+	disabled.bg_color = MenuVisual.CAMPO
+	disabled.border_color = MenuVisual.CAMPO
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("focus", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", COLOR_TEXT)
-	button.add_theme_color_override("font_disabled_color", COLOR_TEXT_DIM.darkened(0.35))
+	button.add_theme_color_override("font_color", MenuVisual.OURO)
+	button.add_theme_color_override("font_disabled_color", MenuVisual.APAGADO.darkened(0.35))
 	return button
 
 
 func _layout_quick_access_buttons() -> void:
 	if quick_inventory_button == null or quick_attributes_button == null:
 		return
-	var right := size.x - 16.0
-	quick_attributes_button.position = Vector2(right - QUICK_ICON_SIZE, QUICK_ICON_TOP)
-	quick_inventory_button.position = Vector2(right - QUICK_ICON_SIZE * 2.0 - 8.0, QUICK_ICON_TOP)
-	quick_inventory_button.scale = Vector2.ONE
-	quick_attributes_button.scale = Vector2.ONE
+	var right := size.x - 12.0
+	var icon_width := QUICK_ICON_SIZE * interface_scale
+	quick_attributes_button.position = Vector2(right - icon_width, QUICK_ICON_TOP)
+	quick_inventory_button.position = Vector2(right - icon_width * 2.0 - 6.0, QUICK_ICON_TOP)
+	quick_inventory_button.scale = Vector2.ONE * interface_scale
+	quick_attributes_button.scale = Vector2.ONE * interface_scale
 	quick_inventory_button.size = Vector2.ONE * QUICK_ICON_SIZE
 	quick_attributes_button.size = Vector2.ONE * QUICK_ICON_SIZE
 
@@ -505,211 +495,110 @@ func _draw() -> void:
 
 
 func _draw_attributes() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OVERLAY, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.018, 0.012, 0.6))
 	var panel := _attributes_panel_rect()
-	draw_rect(panel, COLOR_PANEL, true)
-	draw_rect(panel, COLOR_BORDER_BRIGHT, false, 3.0)
-	var font := ThemeDB.fallback_font
-	draw_string(font, panel.position + Vector2(0.0, 38.0), "ATRIBUTOS", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 24, COLOR_TEXT)
-	draw_string(font, panel.position + Vector2(20.0, 62.0), "PONTOS DISPONÍVEIS: %d" % GameState.attribute_points_available, HORIZONTAL_ALIGNMENT_LEFT, 440.0, 13, COLOR_GOLD)
+	MenuVisual.painel(self, panel, Color(MenuVisual.PAINEL, 0.97))
+	var points := GameState.attribute_points_available
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(20, 16), Vector2(240, 32)), "ATRIBUTOS", 22, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(panel.end.x - 220, panel.position.y + 16, 200, 32), "%d %s para usar" % [points, "ponto" if points == 1 else "pontos"], 13, MenuVisual.VERDE if points > 0 else MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_RIGHT)
 	for index in range(GameState.ATTRIBUTES.size()):
 		var attribute_id := str(GameState.ATTRIBUTES[index])
 		var row := _attribute_row_rect(index)
 		var selected := index == selected_attribute_index
-		draw_rect(row, COLOR_SLOT_HOVER if selected else COLOR_PANEL_INNER, true)
-		draw_rect(row, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 1.0)
-		var breakdown := GameState.get_attribute_breakdown(attribute_id)
-		var value_text := "%d = %d + %d + %d" % [
-			GameState.get_attribute_value(attribute_id),
-			breakdown["base"],
-			breakdown["points"],
-			breakdown["equipment"],
-		]
-		draw_string(font, row.position + Vector2(10.0, 17.0), str(ATTRIBUTE_NAMES[attribute_id]), HORIZONTAL_ALIGNMENT_LEFT, 116.0, 12, COLOR_TEXT)
-		draw_string(font, row.position + Vector2(124.0, 17.0), value_text, HORIZONTAL_ALIGNMENT_LEFT, 140.0, 11, COLOR_TEXT_DIM)
-		draw_string(font, row.position + Vector2(264.0, 17.0), str(ATTRIBUTE_EFFECTS[attribute_id]), HORIZONTAL_ALIGNMENT_LEFT, 132.0, 9, COLOR_MAGIC)
-		var plus_rect := _attribute_plus_rect(index)
-		draw_rect(plus_rect, COLOR_BUTTON if GameState.attribute_points_available > 0 else COLOR_SLOT, true)
-		draw_rect(plus_rect, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 2.0)
-		draw_string(font, plus_rect.position + Vector2(0.0, 22.0), "+", HORIZONTAL_ALIGNMENT_CENTER, plus_rect.size.x, 17, COLOR_TEXT_DIM if GameState.attribute_points_available <= 0 else COLOR_TEXT)
-	draw_string(font, panel.position + Vector2(18.0, 302.0), attributes_feedback, HORIZONTAL_ALIGNMENT_LEFT, 260.0, 11, COLOR_MAGIC)
-	draw_string(font, panel.position + Vector2(278.0, 302.0), "O / ESC — VOLTAR", HORIZONTAL_ALIGNMENT_RIGHT, 184.0, 11, COLOR_TEXT_DIM)
+		MenuVisual.painel(self, row, MenuVisual.REALCE if selected else MenuVisual.CAMPO, MenuVisual.OURO if selected else MenuVisual.BORDA)
+		var parts := GameState.get_attribute_breakdown(attribute_id)
+		MenuVisual.texto(self, Rect2(row.position + Vector2(8, 0), Vector2(34, row.size.y)), str(GameState.get_attribute_value(attribute_id)), 20, MenuVisual.OURO)
+		MenuVisual.texto(self, Rect2(row.position + Vector2(52, 3), Vector2(120, 18)), str(ATTRIBUTE_NAMES[attribute_id]), 13, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.texto(self, Rect2(row.position + Vector2(52, 20), Vector2(190, 14)), "base %d, pontos %d, equipamento %d" % [parts["base"], parts["points"], parts["equipment"]], 9, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.texto(self, Rect2(row.position + Vector2(236, 0), Vector2(160, row.size.y)), str(ATTRIBUTE_EFFECTS[attribute_id]), 11, MenuVisual.VERDE, HORIZONTAL_ALIGNMENT_RIGHT)
+		var plus := _attribute_plus_rect(index)
+		MenuVisual.botao(self, plus, "+", false, points > 0, false, plus.has_point(mouse_position))
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(20, 288), Vector2(260, 20)), attributes_feedback, 12, MenuVisual.VERDE, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(panel.end.x - 220, panel.position.y + 288, 200, 20), "O ou Esc para voltar", 12, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not pending_attribute.is_empty():
 		_draw_attribute_confirmation(panel)
 
 
 func _draw_attribute_confirmation(panel: Rect2) -> void:
 	var overlay := Rect2(panel.position + Vector2(28.0, 84.0), Vector2(424.0, 166.0))
-	draw_rect(overlay, COLOR_PANEL, true)
-	draw_rect(overlay, COLOR_BORDER_BRIGHT, false, 3.0)
-	var font := ThemeDB.fallback_font
-	draw_string(font, overlay.position + Vector2(12.0, 48.0), "APLICAR 1 PONTO EM %s?" % str(ATTRIBUTE_NAMES.get(pending_attribute, pending_attribute)), HORIZONTAL_ALIGNMENT_CENTER, overlay.size.x - 24.0, 15, COLOR_TEXT)
+	MenuVisual.painel(self, overlay, Color(MenuVisual.PAINEL, 1.0), MenuVisual.OURO)
+	MenuVisual.texto(self, Rect2(overlay.position + Vector2(0, 32), Vector2(overlay.size.x, 30)), "Usar 1 ponto em %s?" % str(ATTRIBUTE_NAMES.get(pending_attribute, pending_attribute)), 17)
 	var buttons := _attribute_confirmation_rects()
-	_draw_confirmation_button(buttons["confirm"], "CONFIRMAR", confirmation_accept_selected)
-	_draw_confirmation_button(buttons["cancel"], "CANCELAR", not confirmation_accept_selected)
-
-
-func _draw_confirmation_button(rect: Rect2, text: String, selected: bool) -> void:
-	draw_rect(rect, COLOR_SLOT_HOVER if selected else COLOR_BUTTON, true)
-	draw_rect(rect, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 2.0)
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0.0, 27.0), text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 13, COLOR_TEXT)
+	MenuVisual.botao(self, buttons["confirm"], "CONFIRMAR", confirmation_accept_selected)
+	MenuVisual.botao(self, buttons["cancel"], "CANCELAR", not confirmation_accept_selected)
 
 
 func _draw_level_tooltip() -> void:
-	var level_rect := _level_rect()
-	var tooltip := Rect2(level_rect.position + Vector2(level_rect.size.x + 6.0, 6.0), Vector2(190.0, 30.0))
-	draw_rect(tooltip, COLOR_PANEL, true)
-	draw_rect(tooltip, COLOR_BORDER_BRIGHT, false, 2.0)
-	draw_string(ThemeDB.fallback_font, tooltip.position + Vector2(8.0, 20.0), "ATRIBUTOS [O] · PONTOS %d" % GameState.attribute_points_available, HORIZONTAL_ALIGNMENT_LEFT, 174.0, 11, COLOR_TEXT)
+	var tooltip := Rect2(_level_rect().position + Vector2(_level_rect().size.x * 1.75, -52), Vector2(190, 28)) # à direita do menu da armadura
+	MenuVisual.painel(self, tooltip)
+	MenuVisual.tecla(self, Rect2(tooltip.position + Vector2(8, 6), Vector2(17, 16)), "O")
+	MenuVisual.texto(self, tooltip.grow_individual(-32, 0, 0, 0), "Atributos, %d para usar" % GameState.attribute_points_available, 11, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_inventory() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OVERLAY, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.018, 0.012, 0.6))
 	var panel_rect := _panel_rect()
-	draw_rect(panel_rect, COLOR_PANEL, true)
-	draw_rect(panel_rect, COLOR_BORDER, false, 3.0)
-	draw_rect(Rect2(panel_rect.position + Vector2(12.0, 62.0), panel_rect.size - Vector2(24.0, 88.0)), COLOR_PANEL_INNER, true)
-	draw_rect(Rect2(panel_rect.position + Vector2(12.0, 62.0), panel_rect.size - Vector2(24.0, 88.0)), COLOR_BORDER, false, 1.0)
-
-	var font := ThemeDB.fallback_font
-	draw_string(
-		font,
-		Vector2(panel_rect.position.x, panel_rect.position.y + 42.0),
-		"INVENTÁRIO",
-		HORIZONTAL_ALIGNMENT_CENTER,
-		panel_rect.size.x,
-		26,
-		COLOR_TEXT
-	)
-	_draw_character_silhouette(panel_rect)
+	MenuVisual.painel(self, panel_rect, Color(MenuVisual.PAINEL, 0.97))
+	MenuVisual.texto(self, Rect2(panel_rect.position + Vector2(28, 18), Vector2(300, 34)), "INVENTÁRIO", 22, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.moeda(self, Rect2(panel_rect.end.x - 92, panel_rect.position.y + 25, 70, 20), GameState.gold_score, 15)
+	for y: float in [62.0, 420.0]:
+		draw_line(panel_rect.position + Vector2(20, y), panel_rect.position + Vector2(panel_rect.size.x - 20, y), Color(MenuVisual.BORDA, 0.6))
+	var quadro := Rect2(panel_rect.position + Vector2(96, 82), Vector2(156, 322))
+	MenuVisual.painel(self, quadro.grow(1), MenuVisual.BORDA)
+	MenuVisual.imagem(self, quadro, FUNDO, Rect2(LAMPIAO.position / FUNDO.get_size(), LAMPIAO.size / FUNDO.get_size()))
 	_draw_equipment_slots()
 	_draw_stats(panel_rect)
 	_draw_inventory_grid(panel_rect)
-	draw_string(
-		font,
-		Vector2(panel_rect.position.x, panel_rect.end.y - 12.0),
-		"I ou Esc — fechar   •   F — usar poção   •   Clique — equipar/usar",
-		HORIZONTAL_ALIGNMENT_CENTER,
-		panel_rect.size.x,
-		12,
-		COLOR_TEXT_DIM
-	)
-
-
-func _draw_character_silhouette(panel_rect: Rect2) -> void:
-	var center := panel_rect.position + Vector2(185.0, 210.0)
-	var silhouette := Color("17120d")
-	draw_circle(center + Vector2(0.0, -88.0), 18.0, silhouette)
-	draw_rect(Rect2(center + Vector2(-20.0, -66.0), Vector2(40.0, 92.0)), silhouette, true)
-	draw_line(center + Vector2(-16.0, -50.0), center + Vector2(-46.0, 26.0), silhouette, 14.0)
-	draw_line(center + Vector2(16.0, -50.0), center + Vector2(46.0, 26.0), silhouette, 14.0)
-	draw_line(center + Vector2(-10.0, 18.0), center + Vector2(-22.0, 104.0), silhouette, 16.0)
-	draw_line(center + Vector2(10.0, 18.0), center + Vector2(22.0, 104.0), silhouette, 16.0)
+	MenuVisual.texto(self, Rect2(panel_rect.position.x, panel_rect.end.y - 31, panel_rect.size.x, 20), "Clique para equipar ou usar.  F usa a poção.  I ou Esc fecha.", 12, MenuVisual.APAGADO)
 
 
 func _draw_equipment_slots() -> void:
-	var font := ThemeDB.fallback_font
 	for slot in GameState.ARMOR_SLOTS:
-		var slot_name := str(slot)
-		var rect := _equipment_slot_rect(slot_name)
-		var hovered := rect.has_point(mouse_position)
-		draw_rect(rect, COLOR_SLOT_HOVER if hovered else COLOR_SLOT, true)
-		draw_rect(rect, COLOR_BORDER_BRIGHT if hovered else COLOR_BORDER, false, 2.0)
-		var item_id := GameState.get_equipped_item(slot_name)
-		if not item_id.is_empty():
-			ItemVisualsScript.draw_item(self, rect.grow(-7.0), item_id)
-		draw_string(
-			font,
-			Vector2(rect.end.x + 8.0, rect.position.y + 31.0),
-			str(SLOT_LABELS.get(slot_name, slot_name)).capitalize(),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			72.0,
-			11,
-			COLOR_TEXT_DIM
-		)
+		var rect := _equipment_slot_rect(str(slot))
+		_draw_slot(rect, GameState.get_equipped_item(str(slot)))
+		if GameState.get_equipped_item(str(slot)).is_empty():
+			MenuVisual.texto(self, rect, str(SLOT_LABELS[slot]), 10, MenuVisual.APAGADO)
+
+
+func _draw_slot(rect: Rect2, item_id: String) -> void:
+	var hovered := rect.has_point(mouse_position)
+	MenuVisual.painel(self, rect, MenuVisual.REALCE if hovered else MenuVisual.CAMPO, MenuVisual.OURO if hovered or not item_id.is_empty() else Color(MenuVisual.BORDA, 0.6))
+	if not item_id.is_empty():
+		ItemVisualsScript.draw_item(self, rect.grow(-8.0), item_id)
 
 
 func _draw_stats(panel_rect: Rect2) -> void:
-	var font := ThemeDB.fallback_font
-	var origin := panel_rect.position + Vector2(304.0, 88.0)
-	var critical_percent := roundi(GameState.get_player_critical_chance() * 100.0)
-	var stat_lines := [
-		"OURO  %d" % GameState.gold_score,
-		"VIDA MÁX.  %d" % GameState.get_player_max_hp(),
-		"DEFESA  %d  (%d%%)" % [
-			GameState.get_defense_points(),
-			roundi(float(GameState.get_defense_points()) * GameState.DEFENSE_REDUCTION_PER_POINT * 100.0),
-		],
-		"PONTARIA  %d  •  CRÍT. %d%%" % [
-			GameState.get_attribute_value(GameState.ATTRIBUTE_AIM),
-			critical_percent,
-		],
-		"VIGOR  %d  •  FORÇA  %d" % [
-			GameState.get_attribute_value(GameState.ATTRIBUTE_VIGOR),
-			GameState.get_attribute_value(GameState.ATTRIBUTE_STRENGTH),
-		],
-		"VELOCIDADE  %d  •  POÇÕES  %d" % [
-			GameState.get_attribute_value(GameState.ATTRIBUTE_SPEED),
-			GameState.get_item_count(GameState.ITEM_HEALTH_POTION),
-		],
+	var defense := GameState.get_defense_points()
+	var stats := [
+		["Vida máxima", str(GameState.get_player_max_hp())],
+		["Defesa", "%d (%d%%)" % [defense, roundi(defense * GameState.DEFENSE_REDUCTION_PER_POINT * 100.0)]],
+		["Pontaria", str(GameState.get_attribute_value(GameState.ATTRIBUTE_AIM))],
+		["Crítico", "%d%%" % roundi(GameState.get_player_critical_chance() * 100.0)],
+		["Vigor", str(GameState.get_attribute_value(GameState.ATTRIBUTE_VIGOR))],
+		["Força", str(GameState.get_attribute_value(GameState.ATTRIBUTE_STRENGTH))],
+		["Velocidade", str(GameState.get_attribute_value(GameState.ATTRIBUTE_SPEED))],
+		["Poções", str(GameState.get_item_count(GameState.ITEM_HEALTH_POTION))],
 	]
-	for index in range(stat_lines.size()):
-		draw_string(
-			font,
-			origin + Vector2(0.0, float(index) * 21.0),
-			str(stat_lines[index]),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			280.0,
-			12,
-			COLOR_GOLD if index == 0 else COLOR_TEXT
-		)
+	for index in stats.size():
+		var linha := Rect2(panel_rect.position + Vector2(280 + index % 2 * 162, 80 + index / 2 * 29), Vector2(150, 25))
+		draw_line(Vector2(linha.position.x, linha.end.y), linha.end, Color(MenuVisual.BORDA, 0.35))
+		MenuVisual.texto(self, linha, stats[index][0], 12, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.texto(self, linha, stats[index][1], 14, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_inventory_grid(panel_rect: Rect2) -> void:
-	var font := ThemeDB.fallback_font
-	var title_position := panel_rect.position + Vector2(304.0, 225.0)
-	draw_string(
-		font,
-		title_position,
-		"ITENS  %d / %d" % [GameState.get_inventory_used_slots(), GameState.INVENTORY_CAPACITY],
-		HORIZONTAL_ALIGNMENT_LEFT,
-		270.0,
-		13,
-		COLOR_TEXT
-	)
-	for index in range(GameState.INVENTORY_CAPACITY):
-		var rect := _inventory_slot_rect(index)
-		var hovered := rect.has_point(mouse_position)
-		draw_rect(rect, COLOR_SLOT_HOVER if hovered else COLOR_SLOT, true)
-		draw_rect(rect, COLOR_BORDER_BRIGHT if hovered else COLOR_BORDER, false, 2.0)
-		var entry := GameState.get_inventory_entry(index)
-		if entry.is_empty():
-			continue
-		var item_id := str(entry.get("item_id", ""))
-		ItemVisualsScript.draw_item(self, rect.grow(-7.0), item_id)
-		var quantity := maxi(1, int(entry.get("quantity", 1)))
-		if quantity > 1:
-			draw_string(
-				font,
-				Vector2(rect.position.x + 4.0, rect.end.y - 4.0),
-				str(quantity),
-				HORIZONTAL_ALIGNMENT_RIGHT,
-				rect.size.x - 8.0,
-				12,
-				COLOR_TEXT
-			)
-
+	var titulo := Rect2(panel_rect.position + Vector2(280, 206), Vector2(312, 22))
+	MenuVisual.texto(self, titulo, "Itens  %d / %d" % [GameState.get_inventory_used_slots(), GameState.INVENTORY_CAPACITY], 13, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_LEFT)
 	var hovered_item := _hovered_item_id()
 	if not hovered_item.is_empty():
-		draw_string(
-			font,
-			panel_rect.position + Vector2(304.0, 423.0),
-			GameState.get_item_name(hovered_item),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			280.0,
-			12,
-			COLOR_MAGIC if hovered_item == GameState.ITEM_HEALTH_POTION else COLOR_TEXT_DIM
-		)
+		MenuVisual.texto(self, titulo, GameState.get_item_name(hovered_item), 13, MenuVisual.VERDE, HORIZONTAL_ALIGNMENT_RIGHT)
+	for index in range(GameState.INVENTORY_CAPACITY):
+		var rect := _inventory_slot_rect(index)
+		var entry := GameState.get_inventory_entry(index)
+		_draw_slot(rect, str(entry.get("item_id", "")))
+		var quantity := int(entry.get("quantity", 1))
+		if quantity > 1:
+			MenuVisual.texto(self, Rect2(rect.end - Vector2(34, 19), Vector2(28, 16)), "×%d" % quantity, 12, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_toasts() -> void:
@@ -723,8 +612,7 @@ func _draw_toasts() -> void:
 		var duration := maxf(0.01, float(toast.get("duration", TOAST_DURATION)))
 		var alpha := clampf((duration - elapsed) / 0.35, 0.0, 1.0)
 		var rect := _toast_rect(index)
-		draw_rect(rect, Color(COLOR_PANEL, alpha * 0.96), true)
-		draw_rect(rect, Color(COLOR_BORDER_BRIGHT, alpha), false, pixel_scale)
+		MenuVisual.painel(self, rect, Color(MenuVisual.PAINEL, alpha * 0.96), Color(MenuVisual.OURO, alpha))
 		var item_id := str(toast.get("item_id", ""))
 		ItemVisualsScript.draw_item(self, Rect2(rect.position + TOAST_ICON_RECT.position * pixel_scale, TOAST_ICON_RECT.size * pixel_scale), item_id)
 		var lines := _wrap_reward_message(str(toast.get("message", "")))
@@ -737,7 +625,7 @@ func _draw_toasts() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT,
 				TOAST_TEXT_RECT.size.x * pixel_scale,
 				roundi(float(TOAST_FONT_SIZE) * pixel_scale),
-				Color(COLOR_TEXT, alpha)
+				Color(MenuVisual.TEXTO, alpha)
 			)
 
 
@@ -829,8 +717,8 @@ func _inventory_slot_rect(index: int) -> Rect2:
 	var panel_rect := _panel_rect()
 	return Rect2(
 		panel_rect.position + Vector2(
-			304.0 + float(column) * (INVENTORY_SLOT_SIZE.x + SLOT_GAP),
-			240.0 + float(row) * (INVENTORY_SLOT_SIZE.y + SLOT_GAP)
+			280.0 + float(column) * (INVENTORY_SLOT_SIZE.x + SLOT_GAP),
+			232.0 + float(row) * (INVENTORY_SLOT_SIZE.y + SLOT_GAP)
 		),
 		INVENTORY_SLOT_SIZE
 	)

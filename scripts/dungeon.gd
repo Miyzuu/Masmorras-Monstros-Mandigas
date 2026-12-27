@@ -373,12 +373,7 @@ func _ready() -> void:
 	camera.position = player_anchor.position
 	add_to_group("camera_settings")
 	apply_camera_settings()
-	version_label.text = str(ProjectSettings.get_setting("application/config/version", "V.0.0.0"))
-	version_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	version_label.offset_left = -88.0
-	version_label.offset_top = -28.0
-	version_label.offset_right = -8.0
-	version_label.offset_bottom = -8.0
+	realtime_hud.place_version(version_label)
 	status_label.get_parent().visible = false
 	hint_panel.visible = false
 	exit_prompt.visible = false
@@ -464,7 +459,9 @@ func _can_open_inventory() -> bool:
 	)
 
 
-func _on_inventory_action(_message: String) -> void:
+func _on_inventory_action(message: String) -> void:
+	if message.begins_with("Poção usada"):
+		realtime_hud.retrato.rosto.bebendo = 1.0
 	_retry_ground_drops()
 	SaveManager.save_active_slot()
 	_update_hud()
@@ -1037,6 +1034,7 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 		return false
 
 	player_attack_cooldown = RIFLE_INTERVAL if current_weapon == Weapon.RIFLE else GameState.get_dungeon_knife_interval(KNIFE_INTERVAL)
+	realtime_hud.retrato.rosto.atacando = 0.45
 	if current_weapon == Weapon.RIFLE:
 		GameState.consume_rifle_round()
 		_play_audio("shoot")
@@ -2293,10 +2291,8 @@ func _draw_enemy_indicator() -> void:
 	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 8.0), "NV. %d" % GameState.get_enemy_display_level(), 8)
 	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 18.0), _enemy_indicator_name().to_upper(), 9)
 	var health_rect := Rect2(indicator_rect.position + Vector2(62.0, 22.0), Vector2(36.0, 5.0))
-	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
 	var health_width := health_rect.size.x * clampf(capanga_hp / _enemy_max_hp(), 0.0, 1.0)
-	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_ENEMY_HEALTH, true)
-	draw_rect(health_rect, COLOR_VOID, false, 1.0)
+	MenuVisual.medidor(self, health_rect, health_width / health_rect.size.x, COLOR_ENEMY_HEALTH)
 
 
 func _should_draw_enemy_indicator() -> bool:

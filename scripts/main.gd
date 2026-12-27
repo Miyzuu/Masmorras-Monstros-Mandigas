@@ -1428,7 +1428,7 @@ func _draw_boss_header() -> void:
 	draw_string(
 		font,
 		Vector2(32.0, 42.0),
-		"3M: MONSTROS MASMORRAS & MANDINGAS",
+		"3M (MONSTROS MASMORRAS E MANDINGAS)",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1.0,
 		24,
@@ -1447,8 +1447,7 @@ func _draw_boss_header() -> void:
 
 func _draw_boss_one_on_one() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(BOSS_BATTLE_RECT, COLOR_PANEL, true)
-	draw_rect(BOSS_BATTLE_RECT, COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.painel(self, BOSS_BATTLE_RECT, COLOR_PANEL, COLOR_PANEL_BORDER, 12.0, 2)
 	draw_rect(Rect2(34.0, 218.0, 700.0, 110.0), Color("35271c"), true)
 	draw_line(Vector2(34.0, 282.0), Vector2(734.0, 282.0), COLOR_PANEL_BORDER, 2.0)
 	draw_string(
@@ -1489,8 +1488,7 @@ func _draw_boss_one_on_one() -> void:
 		16,
 		COLOR_WARNING if boss_phase == BossPhase.PARRY_WINDOW else COLOR_TEXT_DIM
 	)
-	draw_rect(BOSS_MESSAGE_RECT, COLOR_PANEL, true)
-	draw_rect(BOSS_MESSAGE_RECT, COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.painel(self, BOSS_MESSAGE_RECT, COLOR_PANEL, COLOR_PANEL_BORDER, 12.0, 2)
 	draw_string(
 		font,
 		Vector2(48.0, 372.0),
@@ -1596,10 +1594,7 @@ func _draw_battle_health_bar(
 		14,
 		COLOR_TEXT
 	)
-	draw_rect(rect, COLOR_HEALTH_BACKGROUND, true)
-	var safe_ratio := clampf(float(value) / float(maxi(1, maximum)), 0.0, 1.0)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * safe_ratio, rect.size.y)), fill_color, true)
-	draw_rect(rect, COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.medidor(self, rect, float(value) / float(maxi(1, maximum)), fill_color, COLOR_PANEL_BORDER)
 
 
 func _draw_boss_hero_portrait(center: Vector2) -> void:
@@ -1798,7 +1793,7 @@ func _draw_header() -> void:
 	draw_string(
 		font,
 		Vector2(32.0, 42.0),
-		"3M: MONSTROS MASMORRAS & MANDINGAS",
+		"3M (MONSTROS MASMORRAS E MANDINGAS)",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1.0,
 		24,
@@ -1884,10 +1879,8 @@ func _draw_capanga(cell_rect: Rect2) -> void:
 	draw_rect(Rect2(cell_rect.position + Vector2(9.0, 2.0), Vector2(14.0, 6.0)), COLOR_ENEMY_HAT, true)
 
 	var health_rect := Rect2(cell_rect.position + Vector2(3.0, -5.0), Vector2(26.0, 5.0))
-	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
 	var health_width := health_rect.size.x * float(capanga_hp) / float(_enemy_max_hp())
-	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_ENEMY_HEALTH_FILL, true)
-	draw_rect(health_rect, COLOR_BACKGROUND, false, 1.0)
+	MenuVisual.medidor(self, health_rect, health_width / health_rect.size.x, COLOR_ENEMY_HEALTH_FILL)
 
 
 func _draw_cabra_cabriola(cell_rect: Rect2) -> void:
@@ -1920,17 +1913,14 @@ func _draw_cabra_cabriola(cell_rect: Rect2) -> void:
 	draw_line(center + Vector2(7.0, 15.0), center + Vector2(10.0, 20.0), COLOR_BOSS_HORN, 3.0)
 
 	var health_rect := Rect2(cell_rect.position + Vector2(1.0, -6.0), Vector2(30.0, 5.0))
-	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
 	var health_width := health_rect.size.x * float(capanga_hp) / float(_enemy_max_hp())
-	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_MAGIC, true)
-	draw_rect(health_rect, COLOR_BACKGROUND, false, 1.0)
+	MenuVisual.medidor(self, health_rect, health_width / health_rect.size.x, COLOR_MAGIC)
 
 
 func _draw_side_panel() -> void:
 	var font := ThemeDB.fallback_font
 	var panel_rect := Rect2(384.0, 96.0, 352.0, 340.0)
-	draw_rect(panel_rect, COLOR_PANEL, true)
-	draw_rect(panel_rect, COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.painel(self, panel_rect, COLOR_PANEL, COLOR_PANEL_BORDER, 12.0, 2)
 
 	draw_string(
 		font,
@@ -2024,8 +2014,7 @@ func _draw_button(
 		color = COLOR_BUTTON_SELECTED
 	elif rect.has_point(mouse_position):
 		color = COLOR_BUTTON_HOVER
-	draw_rect(rect, color, true)
-	draw_rect(rect, COLOR_GRID if not enabled else COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.painel(self, rect, color, COLOR_GRID if not enabled else COLOR_PANEL_BORDER, 12.0, 2)
 	draw_string(
 		font,
 		Vector2(rect.position.x, rect.position.y + rect.size.y * 0.5 + 5.0),
@@ -2040,14 +2029,7 @@ func _draw_button(
 func _draw_hero_status() -> void:
 	var font := ThemeDB.fallback_font
 	var maximum_hp := GameState.get_player_max_hp()
-	draw_rect(HERO_STATUS_RECT, COLOR_HEALTH_BACKGROUND, true)
-	var health_width := HERO_STATUS_RECT.size.x * float(hero_hp) / float(maximum_hp)
-	draw_rect(
-		Rect2(HERO_STATUS_RECT.position, Vector2(health_width, HERO_STATUS_RECT.size.y)),
-		COLOR_HEALTH_FILL,
-		true
-	)
-	draw_rect(HERO_STATUS_RECT, COLOR_PANEL_BORDER, false, 2.0)
+	MenuVisual.medidor(self, HERO_STATUS_RECT, float(hero_hp) / float(maximum_hp), COLOR_HEALTH_FILL, COLOR_PANEL_BORDER)
 	draw_string(
 		font,
 		Vector2(HERO_STATUS_RECT.position.x, HERO_STATUS_RECT.position.y + 18.0),
@@ -2069,8 +2051,7 @@ func _draw_boss_telegraph() -> void:
 		0.0,
 		float(boss_phase_deadline_usec - Time.get_ticks_usec()) / 1000000.0
 	)
-	draw_rect(telegraph_rect, Color(0.10, 0.07, 0.04, 0.94), true)
-	draw_rect(telegraph_rect, telegraph_color, false, 3.0)
+	MenuVisual.painel(self, telegraph_rect, Color(0.10, 0.07, 0.04, 0.94), telegraph_color, 12.0, 3)
 	draw_string(
 		font,
 		Vector2(telegraph_rect.position.x, telegraph_rect.position.y + 30.0),
@@ -2090,15 +2071,7 @@ func _draw_boss_telegraph() -> void:
 		COLOR_TEXT
 	)
 	var progress_rect := Rect2(telegraph_rect.position + Vector2(12.0, 65.0), Vector2(316.0, 5.0))
-	draw_rect(progress_rect, COLOR_HEALTH_BACKGROUND, true)
-	draw_rect(
-		Rect2(
-			progress_rect.position,
-			Vector2(progress_rect.size.x * clampf(remaining / BOSS_TELEGRAPH_DURATION, 0.0, 1.0), 5.0)
-		),
-		telegraph_color,
-		true
-	)
+	MenuVisual.medidor(self, progress_rect, remaining / BOSS_TELEGRAPH_DURATION, telegraph_color)
 
 
 func _draw_boss_charge_warning() -> void:
@@ -2109,8 +2082,7 @@ func _draw_boss_charge_warning() -> void:
 	var pulse := 0.78 + 0.22 * sin(float(Time.get_ticks_msec()) * 0.025)
 	var pulsing_warning := COLOR_WARNING
 	pulsing_warning.a = pulse
-	draw_rect(warning_rect, Color(0.17, 0.015, 0.01, 0.97), true)
-	draw_rect(warning_rect, pulsing_warning, false, 5.0)
+	MenuVisual.painel(self, warning_rect, Color(0.17, 0.015, 0.01, 0.97), pulsing_warning, 12.0, 3)
 	draw_string(
 		font,
 		Vector2(warning_rect.position.x, warning_rect.position.y + 34.0),
@@ -2130,8 +2102,7 @@ func _draw_boss_charge_warning() -> void:
 		COLOR_TEXT
 	)
 	var key_rect := Rect2(warning_rect.position + Vector2(132.0, 76.0), Vector2(136.0, 32.0))
-	draw_rect(key_rect, COLOR_PARRY, true)
-	draw_rect(key_rect, COLOR_BACKGROUND, false, 3.0)
+	MenuVisual.painel(self, key_rect, COLOR_PARRY, COLOR_BACKGROUND, 12.0, 3)
 	draw_string(
 		font,
 		Vector2(key_rect.position.x, key_rect.position.y + 22.0),
@@ -2142,22 +2113,7 @@ func _draw_boss_charge_warning() -> void:
 		COLOR_BACKGROUND
 	)
 	var time_bar := Rect2(warning_rect.position + Vector2(18.0, 116.0), Vector2(364.0, 8.0))
-	draw_rect(time_bar, COLOR_HEALTH_BACKGROUND, true)
-	draw_rect(
-		Rect2(
-			time_bar.position,
-			Vector2(
-				time_bar.size.x * clampf(
-					boss_charge_warning_remaining / BOSS_CHARGE_PARRY_WINDOW,
-					0.0,
-					1.0
-				),
-				time_bar.size.y
-			)
-		),
-		COLOR_PARRY,
-		true
-	)
+	MenuVisual.medidor(self, time_bar, boss_charge_warning_remaining / BOSS_CHARGE_PARRY_WINDOW, COLOR_PARRY)
 	draw_string(
 		font,
 		Vector2(warning_rect.position.x + 310.0, warning_rect.position.y + 104.0),
@@ -2185,8 +2141,7 @@ func _draw_boss_overlay() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(Vector2.ZERO, VIEWPORT_SIZE), Color(0.0, 0.0, 0.0, 0.72), true)
-	draw_rect(OVERLAY_RECT, COLOR_PANEL, true)
-	draw_rect(OVERLAY_RECT, COLOR_PANEL_BORDER, false, 3.0)
+	MenuVisual.painel(self, OVERLAY_RECT, COLOR_PANEL, COLOR_PANEL_BORDER, 12.0, 3)
 
 	if victory_visible:
 		draw_string(font, Vector2(144.0, 168.0), "VITÓRIA", HORIZONTAL_ALIGNMENT_CENTER, 480.0, 30, COLOR_TEXT)
@@ -2220,6 +2175,5 @@ func _draw_boss_ground_drops() -> void:
 	for index in range(boss_ground_drops.size()):
 		var drop := boss_ground_drops[index]
 		var rect := Rect2(Vector2(start_x + float(index) * 44.0, 250.0), Vector2(34.0, 34.0))
-		draw_rect(rect.grow(3.0), COLOR_BACKGROUND, true)
-		draw_rect(rect.grow(3.0), COLOR_PANEL_BORDER, false, 2.0)
+		MenuVisual.painel(self, rect.grow(3.0), COLOR_BACKGROUND, COLOR_PANEL_BORDER, 12.0, 2)
 		ItemVisualsScript.draw_item(self, rect, str(drop.get("item_id", "")))
