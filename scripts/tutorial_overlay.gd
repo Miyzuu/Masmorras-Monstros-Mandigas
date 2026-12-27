@@ -12,10 +12,11 @@ const STEPS := [
 	"ZOOM — use a roda do mouse",
 ]
 
-const COLOR_PANEL := Color(0.08, 0.055, 0.035, 0.92)
-const COLOR_BORDER := Color("b07d47")
-const COLOR_TEXT := Color("f2dfbd")
-const COLOR_DIM := Color("c2a880")
+# com o mouse girando a câmera, o clique ataca
+const TERCEIRA_PESSOA := {
+	0: "MOVIMENTO — use WASD; com Ctrl, esquiva",
+	1: "ATAQUE — clique; botão direito mira; Q troca",
+}
 
 var context := "exploration"
 var can_observe_callback := Callable()
@@ -56,7 +57,7 @@ func _input(event: InputEvent) -> void:
 		if _key_matches_step(event.keycode):
 			_advance()
 	elif event is InputEventMouseButton and event.pressed:
-		if SaveManager.tutorial_step == 0 and event.button_index == MOUSE_BUTTON_RIGHT:
+		if SaveManager.tutorial_step == 0 and event.button_index == MOUSE_BUTTON_RIGHT and SaveManager.camera_mode == "isometrica":
 			_advance()
 		elif SaveManager.tutorial_step == 7 and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			_advance()
@@ -79,6 +80,11 @@ func _advance() -> void:
 	queue_redraw()
 
 
+func _texto_do_passo() -> String:
+	var passo: String = STEPS[SaveManager.tutorial_step]
+	return TERCEIRA_PESSOA.get(SaveManager.tutorial_step, passo) if context == "exploration" and SaveManager.camera_mode != "isometrica" else passo
+
+
 func _sync_size() -> void:
 	size = get_viewport_rect().size
 	queue_redraw()
@@ -87,8 +93,8 @@ func _sync_size() -> void:
 func _draw() -> void:
 	if SaveManager.tutorial_completed or SaveManager.tutorial_step >= STEPS.size():
 		return
-	var rect := Rect2(Vector2((size.x - 430.0) * 0.5, 82.0), Vector2(430.0, 54.0))
-	draw_rect(rect, COLOR_PANEL, true)
-	draw_rect(rect, COLOR_BORDER, false, 2.0)
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(12.0, 21.0), STEPS[SaveManager.tutorial_step], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 24.0, 12, COLOR_TEXT)
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(12.0, 42.0), "T — PULAR TUTORIAL", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 24.0, 10, COLOR_DIM)
+	var rect := Rect2((size.x - 380.0) * 0.5, 12, 380, 30)
+	MenuVisual.painel(self, rect, Color(MenuVisual.PAINEL, 0.8))
+	MenuVisual.texto(self, Rect2(rect.position + Vector2(14, 0), Vector2(290, 30)), _texto_do_passo(), 12, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.tecla(self, Rect2(rect.end.x - 68, rect.position.y + 7, 17, 16), "T")
+	MenuVisual.texto(self, Rect2(rect.end.x - 46, rect.position.y, 40, 30), "Pular", 11, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_LEFT)

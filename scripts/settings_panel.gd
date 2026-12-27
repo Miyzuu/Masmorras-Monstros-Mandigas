@@ -7,24 +7,20 @@ enum Category { SHORTCUTS, VIDEO, SOUND, INTERFACE, GAME }
 
 const PANEL_SIZE := Vector2(700.0, 460.0)
 const CATEGORIES := ["ATALHOS", "VÍDEO", "SOM", "INTERFACE", "JOGO"]
-const RESOLUTIONS := ["768x512", "1536x1024", "1920x1080"]
+const RESOLUTIONS := ["768x512", "1152x768", "1536x1024", "1920x1080"]
+const QUALIDADES := {"ultra": "Ultra", "alta": "Alta", "media": "Média", "baixa": "Baixa"}
+const DICAS_QUALIDADE := {
+	"ultra": "Tudo no máximo, com relevo real no chão, na pedra e na madeira. Pesa mais.",
+	"alta": "Imagem completa. Para PCs com placa de vídeo dedicada.",
+	"media": "Imagem um pouco menos nítida e sombras mais simples.",
+	"baixa": "Para PCs fracos: imagem menos nítida, sem sombras, capim e poeira.",
+}
 const SHORTCUTS := [
-	["WASD / MOUSE DIR.", "mover"], ["Q", "trocar arma"], ["E", "Lapada Seca"],
-	["R", "recarregar"], ["F", "usar poção"], ["I", "inventário"],
-	["O", "atributos"], ["P", "Loja"], ["M", "mapa simplificado"],
+	["WASD + SHIFT", "andar / correr"], ["WASD + CTRL", "esquivar"], ["BOTÃO ESQ.", "atacar"], ["BOTÃO DIR.", "mirar / defender"],
+	["MOUSE / ALT", "câmera / cursor"], ["Q", "trocar arma"], ["E", "Lapada Seca"],
+	["R", "recarregar"], ["F", "usar poção"], ["I / O", "inventário / atributos"], ["P", "Loja"], ["M", "mapa simplificado"],
 	["ESPAÇO", "aparar / confirmar"], ["T", "pular tutorial"], ["ESC", "pausar / voltar"],
 ]
-
-const COLOR_OVERLAY := Color(0.015, 0.01, 0.008, 0.9)
-const COLOR_PANEL := Color("281d14")
-const COLOR_INNER := Color("352419")
-const COLOR_BORDER := Color("705033")
-const COLOR_BRIGHT := Color("b07d47")
-const COLOR_TEXT := Color("f2dfbd")
-const COLOR_DIM := Color("c2a880")
-const COLOR_BUTTON := Color("74482c")
-const COLOR_HOVER := Color("99613b")
-const COLOR_ACCENT := Color("45d6b3")
 
 var panel_open := false
 var category := Category.SHORTCUTS
@@ -141,6 +137,11 @@ func _handle_click(point: Vector2) -> void:
 				draft["resolution"] = RESOLUTIONS[(maxi(0, current_index) + 1) % RESOLUTIONS.size()]
 			elif _option_rect(2).has_point(point):
 				draft["vsync"] = not bool(draft.get("vsync", true))
+			elif _option_rect(3).has_point(point):
+				draft["camera_mode"] = "terceira" if draft.get("camera_mode") == "isometrica" else "isometrica"
+			elif _option_rect(4).has_point(point):
+				var niveis := QUALIDADES.keys()
+				draft["quality"] = niveis[(niveis.find(draft.get("quality", "alta")) + 1) % niveis.size()]
 		Category.SOUND:
 			for setting_name in ["master", "music", "effects"]:
 				if _audio_slider_rect(setting_name).grow(8.0).has_point(point):
@@ -218,13 +219,14 @@ func _sync_size() -> void:
 func _draw() -> void:
 	if not panel_open:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OVERLAY, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.018, 0.012, 0.6))
 	var panel := _panel_rect()
-	draw_rect(panel, COLOR_PANEL, true)
-	draw_rect(panel, COLOR_BORDER, false, 3.0)
-	draw_string(ThemeDB.fallback_font, panel.position + Vector2(0.0, 42.0), "CONFIGURAÇÕES", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 24, COLOR_TEXT)
+	MenuVisual.painel(self, panel, Color(MenuVisual.PAINEL, 1.0))
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(24, 18), Vector2(400, 34)), "CONFIGURAÇÕES", 22, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_LEFT)
+	for y: float in [62.0, 392.0]:
+		draw_line(panel.position + Vector2(20, y), panel.position + Vector2(panel.size.x - 20, y), Color(MenuVisual.BORDA, 0.6))
 	for index in range(CATEGORIES.size()):
-		_draw_button(_category_rect(index), CATEGORIES[index], index == category)
+		_draw_category(index)
 	match category:
 		Category.SHORTCUTS: _draw_shortcuts()
 		Category.VIDEO: _draw_video()
@@ -239,79 +241,87 @@ func _draw() -> void:
 		_draw_video_confirmation()
 
 
+func _draw_category(index: int) -> void:
+	var rect := _category_rect(index)
+	var atual := index == category
+	if atual or rect.has_point(mouse_position):
+		MenuVisual.painel(self, rect, MenuVisual.REALCE if atual else MenuVisual.CAMPO, MenuVisual.OURO if atual else MenuVisual.BORDA)
+	if atual:
+		MenuVisual.cheio(self, Rect2(rect.position + Vector2(7, 11), Vector2(3, rect.size.y - 22)), MenuVisual.OURO)
+	MenuVisual.texto(self, rect.grow_individual(-18, 0, 0, 0), CATEGORIES[index], 13, MenuVisual.OURO if atual else MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+
+
 func _draw_shortcuts() -> void:
-	var origin := _content_rect().position + Vector2(18.0, 34.0)
+	var origin := _content_rect().position + Vector2(10, 14)
 	for index in range(SHORTCUTS.size()):
-		var column := index / 6
-		var row := index % 6
 		var entry: Array = SHORTCUTS[index]
-		draw_string(ThemeDB.fallback_font, origin + Vector2(float(column) * 220.0, float(row) * 43.0), "%s — %s" % [entry[0], entry[1]], HORIZONTAL_ALIGNMENT_LEFT, 210.0, 12, COLOR_TEXT if row % 2 == 0 else COLOR_DIM)
+		var lugar := origin + Vector2(index / 8 * 242, index % 8 * 36)
+		var tecla := Rect2(lugar, Vector2(92, 28))
+		MenuVisual.painel(self, tecla, MenuVisual.CAMPO)
+		MenuVisual.texto(self, tecla, entry[0], 10, MenuVisual.OURO)
+		MenuVisual.texto(self, Rect2(lugar + Vector2(100, 0), Vector2(136, 28)), entry[1], 12, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_video() -> void:
 	var resolution := str(draft.get("resolution", RESOLUTIONS[0]))
 	var fullscreen := bool(SaveManager.RESOLUTION_PRESETS[resolution]["fullscreen"])
-	_draw_button(_option_rect(0), "RESOLUÇÃO: %s" % resolution)
-	_draw_button(_option_rect(1), "MODO: %s" % ("TELA CHEIA" if fullscreen else "JANELA"), false, false)
-	_draw_button(_option_rect(2), "VSYNC: %s" % ("LIGADO" if bool(draft.get("vsync", true)) else "DESLIGADO"))
-	_draw_hint("O canvas lógico permanece 768×512. Mudanças de vídeo pedem confirmação em 10 s.")
+	var quality := str(draft.get("quality", "alta"))
+	_draw_option(0, "Resolução", resolution.replace("x", " × "))
+	_draw_option(1, "Modo", "Tela cheia" if fullscreen else "Janela", false)
+	_draw_option(2, "VSync", "Ligado" if bool(draft.get("vsync", true)) else "Desligado")
+	_draw_option(3, "Câmera", "Isométrica" if draft.get("camera_mode") == "isometrica" else "Terceira pessoa")
+	_draw_option(4, "Qualidade gráfica", QUALIDADES[quality])
+	_draw_hint(DICAS_QUALIDADE[quality])
 
 
 func _draw_sound() -> void:
-	var labels := {"master": "GERAL", "music": "MÚSICA", "effects": "EFEITOS"}
+	var labels := {"master": "Geral", "music": "Música", "effects": "Efeitos"}
 	for setting_name in ["master", "music", "effects"]:
 		var rect := _audio_slider_rect(setting_name)
 		var value := float(draft.get(setting_name, 1.0))
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(-100.0, 9.0), labels[setting_name], HORIZONTAL_ALIGNMENT_LEFT, 90.0, 13, COLOR_TEXT)
-		draw_rect(rect, COLOR_INNER, true)
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x * value, rect.size.y)), COLOR_ACCENT, true)
-		draw_rect(rect, COLOR_BORDER, false, 2.0)
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x + 12.0, 9.0), "%d%%" % roundi(value * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 50.0, 12, COLOR_DIM)
+		MenuVisual.texto(self, Rect2(rect.position + Vector2(-104, -8), Vector2(90, 32)), labels[setting_name], 14, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.barra(self, rect.grow_individual(0, -4, 0, -4), value)
+		MenuVisual.texto(self, Rect2(rect.end.x + 14, rect.position.y - 8, 52, 32), "%d%%" % roundi(value * 100.0), 13, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_interface() -> void:
 	var value := float(draft.get("interface_scale", SaveManager.DEFAULT_INTERFACE_SCALE))
 	var slider := _interface_slider_rect()
-	var ratio := inverse_lerp(SaveManager.INTERFACE_SCALE_MIN, SaveManager.INTERFACE_SCALE_MAX, value)
-	draw_string(ThemeDB.fallback_font, slider.position + Vector2(0.0, -12.0), "ESCALA DA HUD: %d%%" % roundi(value * 100.0), HORIZONTAL_ALIGNMENT_CENTER, slider.size.x, 12, COLOR_TEXT)
-	draw_rect(slider, COLOR_INNER, true)
-	draw_rect(Rect2(slider.position, Vector2(slider.size.x * ratio, slider.size.y)), COLOR_ACCENT, true)
-	draw_rect(slider, COLOR_BRIGHT if slider.grow(14.0).has_point(mouse_position) or has_focus() else COLOR_BORDER, false, 2.0)
-	draw_circle(Vector2(slider.position.x + slider.size.x * ratio, slider.get_center().y), 7.0, COLOR_BRIGHT)
-	_draw_button(_option_rect(1), "ÍCONES I / O: %s" % ("VISÍVEIS" if bool(draft.get("interface_icons_visible", true)) else "OCULTOS"))
-	_draw_hint("Use o mouse ou ← →. Faixa de 50% a 100%, em passos de 5%.")
+	MenuVisual.texto(self, Rect2(slider.position + Vector2(0, -30), Vector2(slider.size.x, 20)), "Tamanho da HUD", 13, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(slider.position + Vector2(0, -30), Vector2(slider.size.x, 20)), "%d%%" % roundi(value * 100.0), 13, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_RIGHT)
+	MenuVisual.barra(self, slider, inverse_lerp(SaveManager.INTERFACE_SCALE_MIN, SaveManager.INTERFACE_SCALE_MAX, value))
+	_draw_option(1, "Botões I / O", "Visíveis" if bool(draft.get("interface_icons_visible", true)) else "Ocultos")
+	_draw_hint("Arraste para diminuir a HUD (de 100% até 50%) e clique em APLICAR.")
 
 
 func _draw_game() -> void:
 	_draw_button(_option_rect(0), "REPETIR TUTORIAL")
-	_draw_hint("O tutorial é contextual, não pausa o jogo e pode ser pulado com T.")
+	_draw_hint("O tutorial não pausa o jogo e pode ser pulado com T.")
 
 
 func _draw_hint(text: String) -> void:
 	var rect := _content_rect()
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(18.0, rect.size.y - 24.0), text, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 36.0, 11, COLOR_DIM)
+	MenuVisual.texto(self, Rect2(rect.position + Vector2(20, rect.size.y - 32), Vector2(rect.size.x - 40, 20)), text, 11, MenuVisual.APAGADO)
 
 
 func _draw_video_confirmation() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OVERLAY, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.012, 0.008, 0.75))
 	var dialog := Rect2((size - Vector2(480.0, 210.0)) * 0.5, Vector2(480.0, 210.0))
-	draw_rect(dialog, COLOR_PANEL, true)
-	draw_rect(dialog, COLOR_BRIGHT, false, 3.0)
-	draw_string(ThemeDB.fallback_font, dialog.position + Vector2(0.0, 54.0), "MANTER ESTA CONFIGURAÇÃO?", HORIZONTAL_ALIGNMENT_CENTER, dialog.size.x, 20, COLOR_TEXT)
-	draw_string(ThemeDB.fallback_font, dialog.position + Vector2(0.0, 91.0), "Revertendo em %d s" % ceili(confirmation_remaining), HORIZONTAL_ALIGNMENT_CENTER, dialog.size.x, 14, COLOR_DIM)
+	MenuVisual.painel(self, dialog, Color(MenuVisual.PAINEL, 1.0), MenuVisual.OURO)
+	MenuVisual.texto(self, Rect2(dialog.position + Vector2(0, 32), Vector2(dialog.size.x, 30)), "MANTER ESTA CONFIGURAÇÃO?", 20)
+	MenuVisual.texto(self, Rect2(dialog.position + Vector2(0, 74), Vector2(dialog.size.x, 24)), "Volta à anterior em %d s" % ceili(confirmation_remaining), 14, MenuVisual.APAGADO)
 	var buttons := _confirmation_buttons()
 	_draw_button(buttons["revert"], "REVERTER  [ESC]")
 	_draw_button(buttons["keep"], "MANTER  [ENTER]", true)
 
 
-func _draw_button(rect: Rect2, label: String, selected: bool = false, enabled: bool = true) -> void:
-	var hovered := enabled and rect.has_point(mouse_position)
-	var fill := COLOR_INNER if not enabled else (COLOR_HOVER if hovered else COLOR_BUTTON)
-	if selected and enabled:
-		fill = COLOR_BRIGHT
-	draw_rect(rect, fill, true)
-	draw_rect(rect, COLOR_BRIGHT if selected or hovered else COLOR_BORDER, false, 2.0)
-	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0.0, rect.size.y * 0.5 + 5.0), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, COLOR_TEXT if enabled else COLOR_DIM)
+func _draw_button(rect: Rect2, label: String, destaque := false) -> void:
+	MenuVisual.botao(self, rect, label, rect.has_point(mouse_position), true, false, destaque)
+
+
+func _draw_option(index: int, nome: String, valor: String, ativo := true) -> void:
+	var rect := _option_rect(index)
+	MenuVisual.opcao(self, rect, nome, valor, rect.has_point(mouse_position), ativo)
 
 
 func _panel_rect() -> Rect2:
@@ -330,7 +340,7 @@ func _category_rect(index: int) -> Rect2:
 
 func _option_rect(index: int) -> Rect2:
 	var content := _content_rect()
-	return Rect2(content.position + Vector2(42.0, 38.0 + float(index) * 64.0), Vector2(400.0, 46.0))
+	return Rect2(content.position + Vector2(20.0, 12.0 + float(index) * 51.0), Vector2(446.0, 42.0))
 
 
 func _audio_slider_rect(setting_name: String) -> Rect2:
@@ -341,7 +351,7 @@ func _audio_slider_rect(setting_name: String) -> Rect2:
 
 func _interface_slider_rect() -> Rect2:
 	var option := _option_rect(0)
-	return Rect2(option.position + Vector2(24.0, 28.0), Vector2(option.size.x - 48.0, 10.0))
+	return Rect2(option.position + Vector2(16.0, 28.0), Vector2(option.size.x - 32.0, 8.0))
 
 
 func _action_buttons() -> Dictionary:

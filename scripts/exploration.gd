@@ -27,7 +27,7 @@ const CAPANGA_PATROL_PAUSE := 0.6
 const PLAYER_START := Vector2i(1, 10)
 const CAPANGA_ID := "capanga_01"
 const DUNGEON_DOOR_CELL := Vector2i(15, 3)
-const DUNGEON_ENTRY_CELL := Vector2i(14, 3)
+const DUNGEON_ENTRY_CELL := Vector2i(15, 4) # no 3D a porta abre para +Z
 const START_LANDMARK_CELL := Vector2i(5, 11)
 const COMBAT_LANDMARK_CELL := Vector2i(9, 5)
 const DUNGEON_LANDMARK_CELL := Vector2i(12, 3)
@@ -760,8 +760,7 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 	):
 		return false
 
-	var attack_range := RIFLE_RANGE if current_weapon == Weapon.RIFLE else KNIFE_RANGE
-	if _tile_distance_between_positions(player_anchor.position, capanga_anchor.position) > attack_range:
+	if _tile_distance_between_positions(player_anchor.position, capanga_anchor.position) > _attack_range():
 		return false
 	if current_weapon == Weapon.RIFLE and not GameState.can_fire_rifle():
 		var empty_message := (
@@ -809,6 +808,10 @@ func _attempt_auto_attack(hit_roll: float = -1.0, critical_roll: float = -1.0) -
 
 	_damage_capanga(damage, critical)
 	return true
+
+
+func _attack_range() -> int:
+	return RIFLE_RANGE if current_weapon == Weapon.RIFLE else KNIFE_RANGE
 
 
 func _damage_capanga(
@@ -2218,10 +2221,8 @@ func _draw_enemy_indicator() -> void:
 	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 8.0), "NV. %d" % GameState.get_enemy_display_level(), 8)
 	_draw_outlined_centered_text(font, indicator_rect.position + Vector2(0.0, 18.0), CAPANGA_NAME.to_upper(), 9)
 	var health_rect := Rect2(indicator_rect.position + Vector2(62.0, 22.0), Vector2(36.0, 5.0))
-	draw_rect(health_rect, COLOR_HEALTH_BACKGROUND, true)
 	var health_width := health_rect.size.x * clampf(capanga_hp / float(GameState.get_enemy_max_hp(CAPANGA_MAX_HP)), 0.0, 1.0)
-	draw_rect(Rect2(health_rect.position, Vector2(health_width, health_rect.size.y)), COLOR_ENEMY_HEALTH, true)
-	draw_rect(health_rect, COLOR_VOID, false, 1.0)
+	MenuVisual.medidor(self, health_rect, health_width / health_rect.size.x, COLOR_ENEMY_HEALTH)
 
 
 func _should_draw_enemy_indicator() -> bool:

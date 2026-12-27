@@ -23,19 +23,6 @@ const SELL_ITEM_IDS := [
 	"armor_feet",
 ]
 
-const COLOR_OVERLAY := Color(0.015, 0.01, 0.008, 0.72)
-const COLOR_PANEL := Color("281d14")
-const COLOR_PANEL_INNER := Color("352419")
-const COLOR_BUTTON := Color("74482c")
-const COLOR_BUTTON_HOVER := Color("99613b")
-const COLOR_BORDER := Color("705033")
-const COLOR_BORDER_BRIGHT := Color("b07d47")
-const COLOR_TEXT := Color("f2dfbd")
-const COLOR_TEXT_DIM := Color("c2a880")
-const COLOR_GOLD := Color("e6ad37")
-const COLOR_MAGIC := Color("44d6b3")
-const COLOR_ERROR := Color("ef6a52")
-
 var shop_open := false
 var selected_tab := TAB_BUY
 var selected_action := ACTION_BUY_POTION
@@ -350,8 +337,8 @@ func _tab_at(point: Vector2) -> int:
 func _action_rect(action: int) -> Rect2:
 	var panel := _panel_rect()
 	match action:
-		ACTION_BUY_POTION: return Rect2(panel.position + Vector2(278.0, 108.0), Vector2(132.0, 42.0))
-		ACTION_BUY_AMMO: return Rect2(panel.position + Vector2(278.0, 184.0), Vector2(132.0, 42.0))
+		ACTION_BUY_POTION: return Rect2(panel.position + Vector2(286.0, 108.0), Vector2(132.0, 42.0))
+		ACTION_BUY_AMMO: return Rect2(panel.position + Vector2(286.0, 184.0), Vector2(132.0, 42.0))
 	return Rect2()
 
 
@@ -408,101 +395,83 @@ func _confirmation_rects() -> Dictionary:
 func _draw() -> void:
 	if not shop_open:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OVERLAY, true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.018, 0.012, 0.6))
 	var panel := _panel_rect()
-	draw_rect(panel, COLOR_PANEL, true)
-	draw_rect(panel, COLOR_BORDER_BRIGHT, false, 3.0)
-	draw_rect(Rect2(panel.position + Vector2(14.0, 86.0), Vector2(420.0, 184.0)), COLOR_PANEL_INNER, true)
-	draw_rect(Rect2(panel.position + Vector2(14.0, 86.0), Vector2(420.0, 184.0)), COLOR_BORDER, false, 1.0)
-
-	_draw_text(Rect2(panel.position + Vector2(20.0, 13.0), Vector2(180.0, 32.0)), "LOJA", 25, COLOR_TEXT)
-	_draw_text(Rect2(panel.position + Vector2(202.0, 17.0), Vector2(178.0, 24.0)), "OURO %d" % GameState.gold_score, 15, COLOR_GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_draw_button(_close_rect(), "X", -1)
-	_draw_tab(TAB_BUY, "COMPRAR")
-	_draw_tab(TAB_SELL, "VENDER")
+	MenuVisual.painel(self, panel, Color(MenuVisual.PAINEL, 0.97))
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(20, 12), Vector2(180, 32)), "LOJA", 22, MenuVisual.OURO, HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.moeda(self, Rect2(panel.position + Vector2(310, 14), Vector2(80, 20)), GameState.gold_score, 15)
+	MenuVisual.botao(self, _close_rect(), "×", _close_rect().has_point(mouse_position))
+	for tab in [TAB_BUY, TAB_SELL]:
+		var rect := _tab_rect(tab)
+		MenuVisual.texto(self, rect, "Comprar" if tab == TAB_BUY else "Vender", 14, MenuVisual.OURO if tab == selected_tab else MenuVisual.APAGADO)
+		if tab == selected_tab:
+			draw_rect(Rect2(rect.position.x + 24, rect.end.y - 2, rect.size.x - 48, 2), MenuVisual.OURO)
+	draw_line(panel.position + Vector2(18, 83), panel.position + Vector2(430, 83), Color(MenuVisual.BORDA, 0.6))
 	if selected_tab == TAB_BUY:
 		_draw_buy_tab(panel)
 	else:
 		_draw_sell_tab(panel)
-
-	var feedback_color := COLOR_MAGIC if feedback_success else COLOR_ERROR
-	_draw_text(Rect2(panel.position + Vector2(18.0, 282.0), Vector2(290.0, 24.0)), feedback, 10, feedback_color)
-	_draw_text(Rect2(panel.position + Vector2(294.0, 282.0), Vector2(136.0, 24.0)), "P / ESC — FECHAR", 10, COLOR_TEXT_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(20, 284), Vector2(270, 24)), feedback, 12, MenuVisual.VERDE if feedback_success else MenuVisual.PERIGO.lightened(0.2), HORIZONTAL_ALIGNMENT_LEFT)
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(290, 284), Vector2(138, 24)), "P ou Esc fecha", 12, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not pending_sell_item_id.is_empty():
 		_draw_sell_confirmation()
 
 
 func _draw_buy_tab(panel: Rect2) -> void:
-	_draw_text(Rect2(panel.position + Vector2(30.0, 105.0), Vector2(238.0, 22.0)), "POÇÃO DE VIDA", 15, COLOR_TEXT)
-	_draw_text(Rect2(panel.position + Vector2(30.0, 132.0), Vector2(238.0, 20.0)), "Possui: %d" % GameState.get_item_count(GameState.ITEM_HEALTH_POTION), 12, COLOR_TEXT_DIM)
-	_draw_text(Rect2(panel.position + Vector2(30.0, 181.0), Vector2(238.0, 22.0)), "MUNIÇÃO DO RIFLE", 15, COLOR_TEXT)
-	_draw_text(Rect2(panel.position + Vector2(30.0, 208.0), Vector2(238.0, 20.0)), "RESERVA %d / %d  •  PACOTE 5" % [GameState.rifle_reserve_ammo, GameState.RIFLE_RESERVE_CAPACITY], 12, COLOR_TEXT_DIM)
-	_draw_button(_action_rect(ACTION_BUY_POTION), "COMPRAR  20", ACTION_BUY_POTION)
-	_draw_button(_action_rect(ACTION_BUY_AMMO), "COMPRAR  10", ACTION_BUY_AMMO)
+	var produtos := [
+		["Poção de vida", "Você tem %d" % GameState.get_item_count(GameState.ITEM_HEALTH_POTION), 20],
+		["5 balas de rifle", "Reserva %d / %d" % [GameState.rifle_reserve_ammo, GameState.RIFLE_RESERVE_CAPACITY], 10],
+	]
+	for i in produtos.size():
+		var cartao := Rect2(panel.position + Vector2(18, 96 + i * 76), Vector2(412, 66))
+		MenuVisual.painel(self, cartao, MenuVisual.CAMPO, MenuVisual.OURO if selected_action == i else MenuVisual.BORDA)
+		var icone := Rect2(cartao.position + Vector2(12, 11), Vector2(44, 44))
+		if i == ACTION_BUY_POTION:
+			ItemVisualsScript.draw_item(self, icone, GameState.ITEM_HEALTH_POTION)
+		else:
+			ItemVisualsScript.draw_icon(self, Rect2(icone.position + Vector2(-4, 8), Vector2(52, 26)), ItemVisualsScript.RIFLE)
+		MenuVisual.texto(self, Rect2(cartao.position + Vector2(72, 12), Vector2(180, 22)), produtos[i][0], 15, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.texto(self, Rect2(cartao.position + Vector2(72, 34), Vector2(180, 18)), produtos[i][1], 12, MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_LEFT)
+		var rect := _action_rect(i)
+		var sobre := selected_action == i or rect.has_point(mouse_position)
+		var preco: int = produtos[i][2]
+		var pode := GameState.gold_score >= preco
+		MenuVisual.botao(self, rect, "", sobre and pode, pode)
+		MenuVisual.texto(self, Rect2(rect.position + Vector2(18, 0), Vector2(68, rect.size.y)), "Comprar", 13, MenuVisual.TEXTO if pode else MenuVisual.APAGADO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.moeda(self, Rect2(rect.position + Vector2(82, 13), Vector2(46, 16)), preco)
 
 
 func _draw_sell_tab(panel: Rect2) -> void:
 	var entries := _sell_entries()
 	if entries.is_empty():
-		_draw_text(Rect2(panel.position + Vector2(30.0, 156.0), Vector2(388.0, 28.0)), "NENHUM ITEM ELEGÍVEL", 14, COLOR_TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		MenuVisual.texto(self, Rect2(panel.position + Vector2(18, 160), Vector2(412, 28)), "Você não tem nada para vender.", 14, MenuVisual.APAGADO)
 		return
 	selected_sell_index = clampi(selected_sell_index, 0, entries.size() - 1)
 	for index in range(entries.size()):
 		var entry: Dictionary = entries[index]
 		var rect := _sell_slot_rect(index)
 		var selected := selected_sell_index == index
-		var blocked := bool(entry["equipped"])
-		draw_rect(rect, COLOR_BUTTON_HOVER if selected else COLOR_BUTTON, true)
-		draw_rect(rect, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 2.0)
-		ItemVisualsScript.draw_item(self, Rect2(rect.position + Vector2(5.0, 7.0), Vector2(32.0, 32.0)), str(entry["item_id"]))
-		_draw_text(Rect2(rect.position + Vector2(40.0, 5.0), Vector2(51.0, 18.0)), "x%d" % int(entry["quantity"]), 10, COLOR_TEXT)
-		_draw_text(Rect2(rect.position + Vector2(40.0, 24.0), Vector2(51.0, 18.0)), "OURO %d" % int(entry["price"]), 8, COLOR_GOLD)
-		if blocked:
-			draw_rect(rect, Color(0.08, 0.03, 0.02, 0.66), true)
-			_draw_text(rect, "EQUIPADO", 9, COLOR_ERROR, HORIZONTAL_ALIGNMENT_CENTER)
-	var selected_entry: Dictionary = entries[selected_sell_index]
-	var detail := "%s · %d OURO" % [GameState.get_item_name(str(selected_entry["item_id"])).to_upper(), int(selected_entry["price"])]
-	if bool(selected_entry["equipped"]):
-		detail += " · DESEQUIPE PRIMEIRO"
-	_draw_text(Rect2(panel.position + Vector2(20.0, 245.0), Vector2(408.0, 22.0)), detail, 10, COLOR_ERROR if bool(selected_entry["equipped"]) else COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _draw_tab(tab: int, text: String) -> void:
-	var rect := _tab_rect(tab)
-	var selected := selected_tab == tab
-	draw_rect(rect, COLOR_BUTTON_HOVER if selected else COLOR_BUTTON, true)
-	draw_rect(rect, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 2.0)
-	_draw_text(rect, text, 11, COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		MenuVisual.painel(self, rect, MenuVisual.REALCE if selected else MenuVisual.CAMPO, MenuVisual.OURO if selected else MenuVisual.BORDA)
+		ItemVisualsScript.draw_item(self, Rect2(rect.position + Vector2(6, 9), Vector2(34, 34)), str(entry["item_id"]))
+		if bool(entry["equipped"]):
+			MenuVisual.texto(self, Rect2(rect.position + Vector2(40, 0), Vector2(54, rect.size.y)), "Equipado", 10, MenuVisual.APAGADO)
+			continue
+		MenuVisual.texto(self, Rect2(rect.position + Vector2(46, 6), Vector2(44, 18)), "×%d" % int(entry["quantity"]), 13, MenuVisual.TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
+		MenuVisual.moeda(self, Rect2(rect.position + Vector2(44, 27), Vector2(46, 14)), int(entry["price"]), 12)
+	var chosen: Dictionary = entries[selected_sell_index]
+	var detail := GameState.get_item_name(str(chosen["item_id"]))
+	if bool(chosen["equipped"]):
+		detail += ": desequipe antes de vender"
+	MenuVisual.texto(self, Rect2(panel.position + Vector2(18, 244), Vector2(412, 24)), detail, 13)
 
 
 func _draw_sell_confirmation() -> void:
 	var rects := _confirmation_rects()
 	var overlay: Rect2 = rects["overlay"]
-	draw_rect(overlay, COLOR_PANEL, true)
-	draw_rect(overlay, COLOR_BORDER_BRIGHT, false, 3.0)
-	var price := GameState.get_shop_sell_price(pending_sell_item_id)
-	_draw_text(Rect2(overlay.position + Vector2(12.0, 24.0), Vector2(376.0, 48.0)), "VENDER 1 %s POR %d OUROS?" % [GameState.get_item_name(pending_sell_item_id).to_upper(), price], 13, COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_confirmation_button(rects["confirm"], "CONFIRMAR", confirmation_accept_selected)
-	_draw_confirmation_button(rects["cancel"], "CANCELAR", not confirmation_accept_selected)
-
-
-func _draw_confirmation_button(rect: Rect2, text: String, selected: bool) -> void:
-	draw_rect(rect, COLOR_BUTTON_HOVER if selected else COLOR_BUTTON, true)
-	draw_rect(rect, COLOR_BORDER_BRIGHT if selected else COLOR_BORDER, false, 2.0)
-	_draw_text(rect, text, 11, COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _draw_button(rect: Rect2, text: String, action: int) -> void:
-	var selected := action >= 0 and selected_action == action
-	var hovered := rect.has_point(mouse_position)
-	draw_rect(rect, COLOR_BUTTON_HOVER if selected or hovered else COLOR_BUTTON, true)
-	draw_rect(rect, COLOR_BORDER_BRIGHT if selected or hovered else COLOR_BORDER, false, 2.0)
-	_draw_text(rect, text, 12, COLOR_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _draw_text(rect: Rect2, text: String, font_size: int, color: Color, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	var baseline := rect.position.y + (rect.size.y + float(font_size)) * 0.5 - 2.0
-	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, baseline), text, alignment, rect.size.x, font_size, color)
+	MenuVisual.painel(self, overlay, Color(MenuVisual.PAINEL, 1.0), MenuVisual.OURO)
+	MenuVisual.texto(self, Rect2(overlay.position + Vector2(0, 30), Vector2(overlay.size.x, 30)), "Vender 1 %s por %d de ouro?" % [GameState.get_item_name(pending_sell_item_id), GameState.get_shop_sell_price(pending_sell_item_id)], 15)
+	MenuVisual.botao(self, rects["confirm"], "CONFIRMAR", confirmation_accept_selected)
+	MenuVisual.botao(self, rects["cancel"], "CANCELAR", not confirmation_accept_selected)
 
 
 func _play_shop_open_sound() -> void:

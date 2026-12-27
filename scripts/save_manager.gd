@@ -14,7 +14,15 @@ const DEFAULT_MUSIC_VOLUME := 1.0
 const DEFAULT_EFFECTS_VOLUME := 1.0
 const DEFAULT_FULLSCREEN := false
 const DEFAULT_VSYNC := true
-const DEFAULT_RESOLUTION_PRESET := "768x512"
+const DEFAULT_RESOLUTION_PRESET := "1152x768"
+const CAMERA_MODES := ["terceira", "isometrica"]
+# escala: parte da resolução em que o 3D é desenhado; o HUD fica sempre nítido
+const QUALITY := {
+	"ultra": {"msaa": Viewport.MSAA_4X, "escala": 1.25, "sombra": 8192, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA},
+	"alta": {"msaa": Viewport.MSAA_4X, "escala": 1.0, "sombra": 4096, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
+	"media": {"msaa": Viewport.MSAA_2X, "escala": 0.8, "sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"baixa": {"msaa": Viewport.MSAA_DISABLED, "escala": 0.6, "sombra": 0, "filtro": RenderingServer.SHADOW_QUALITY_HARD},
+}
 const DEFAULT_INTERFACE_SCALE := 1.0
 const DEFAULT_INTERFACE_ICONS_VISIBLE := true
 const INTERFACE_SCALE_MIN := 0.5
@@ -22,6 +30,7 @@ const INTERFACE_SCALE_MAX := 1.0
 const INTERFACE_SCALE_STEP := 0.05
 const RESOLUTION_PRESETS := {
 	"768x512": {"size": Vector2i(768, 512), "fullscreen": false},
+	"1152x768": {"size": Vector2i(1152, 768), "fullscreen": false},
 	"1536x1024": {"size": Vector2i(1536, 1024), "fullscreen": false},
 	"1920x1080": {"size": Vector2i(1920, 1080), "fullscreen": true},
 }
@@ -34,6 +43,8 @@ var effects_volume := DEFAULT_EFFECTS_VOLUME
 var fullscreen_enabled := DEFAULT_FULLSCREEN
 var vsync_enabled := DEFAULT_VSYNC
 var resolution_preset := DEFAULT_RESOLUTION_PRESET
+var camera_mode: String = CAMERA_MODES[0]
+var quality := "alta"
 var interface_scale := DEFAULT_INTERFACE_SCALE
 var interface_icons_visible := DEFAULT_INTERFACE_ICONS_VISIBLE
 var exploration_zoom := 1.0
@@ -64,6 +75,7 @@ func create_new_game(slot: int) -> bool:
 		return false
 	active_slot = slot
 	GameState.reset_session()
+	Relogio.hora = Relogio.INICIO
 	return save_active_slot(CHECKPOINT_EXPLORATION)
 
 
@@ -79,6 +91,8 @@ func load_slot(slot: int) -> String:
 
 	active_slot = slot
 	GameState.import_save_data(game_state_data)
+	var saved_hour: Variant = save_data.get("hora")
+	Relogio.hora = fposmod(saved_hour, 24.0) if saved_hour is float and is_finite(saved_hour) else Relogio.INICIO
 	var checkpoint := str(save_data.get("checkpoint", CHECKPOINT_EXPLORATION))
 	match checkpoint:
 		CHECKPOINT_DUNGEON:
@@ -107,6 +121,7 @@ func save_active_slot(checkpoint_override: String = "") -> bool:
 		"schema_version": SAVE_SCHEMA_VERSION,
 		"saved_at": _format_local_datetime(),
 		"checkpoint": checkpoint,
+		"hora": Relogio.hora,
 		"game_state": GameState.export_save_data(),
 	}
 	return _write_slot_data(active_slot, save_data)
@@ -194,6 +209,8 @@ func get_settings_snapshot() -> Dictionary:
 		"resolution": resolution_preset,
 		"fullscreen": fullscreen_enabled,
 		"vsync": vsync_enabled,
+		"camera_mode": camera_mode,
+		"quality": quality,
 		"interface_scale": interface_scale,
 		"interface_icons_visible": interface_icons_visible,
 		"exploration_zoom": exploration_zoom,
@@ -211,6 +228,8 @@ func get_default_settings() -> Dictionary:
 		"resolution": DEFAULT_RESOLUTION_PRESET,
 		"fullscreen": DEFAULT_FULLSCREEN,
 		"vsync": DEFAULT_VSYNC,
+		"camera_mode": CAMERA_MODES[0],
+		"quality": "alta",
 		"interface_scale": DEFAULT_INTERFACE_SCALE,
 		"interface_icons_visible": DEFAULT_INTERFACE_ICONS_VISIBLE,
 		"exploration_zoom": 1.0,
@@ -227,6 +246,8 @@ func apply_settings_snapshot(settings: Dictionary, persist: bool = true) -> void
 	resolution_preset = _sanitize_resolution(str(settings.get("resolution", resolution_preset)))
 	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
 	vsync_enabled = bool(settings.get("vsync", vsync_enabled))
+	camera_mode = _sanitize_camera(str(settings.get("camera_mode", camera_mode)))
+	quality = _sanitize_quality(str(settings.get("quality", quality)))
 	interface_scale = sanitize_interface_scale(float(settings.get("interface_scale", interface_scale)))
 	interface_icons_visible = bool(settings.get("interface_icons_visible", interface_icons_visible))
 	exploration_zoom = clampf(float(settings.get("exploration_zoom", exploration_zoom)), 0.85, 1.25)
@@ -260,6 +281,8 @@ func load_settings() -> void:
 	var legacy_resolution := "1920x1080" if fullscreen_enabled else DEFAULT_RESOLUTION_PRESET
 	resolution_preset = _sanitize_resolution(str(config.get_value("video", "resolution", legacy_resolution)))
 	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
+	camera_mode = _sanitize_camera(str(config.get_value("video", "camera_mode", CAMERA_MODES[0])))
+	quality = _sanitize_quality(str(config.get_value("video", "quality", "alta")))
 	interface_scale = sanitize_interface_scale(float(config.get_value("interface", "scale", DEFAULT_INTERFACE_SCALE)))
 	interface_icons_visible = bool(config.get_value("interface", "icons_visible", DEFAULT_INTERFACE_ICONS_VISIBLE))
 	exploration_zoom = clampf(float(config.get_value("game", "exploration_zoom", 1.0)), 0.85, 1.25)
@@ -278,6 +301,8 @@ func save_settings() -> bool:
 	config.set_value("video", "fullscreen", fullscreen_enabled)
 	config.set_value("video", "vsync", vsync_enabled)
 	config.set_value("video", "resolution", resolution_preset)
+	config.set_value("video", "camera_mode", camera_mode)
+	config.set_value("video", "quality", quality)
 	config.set_value("interface", "scale", interface_scale)
 	config.set_value("interface", "icons_visible", interface_icons_visible)
 	config.set_value("game", "exploration_zoom", exploration_zoom)
@@ -294,6 +319,7 @@ func apply_settings() -> void:
 		audio_manager.call("set_bgm_volume", music_volume)
 		audio_manager.call("set_sfx_volume", effects_volume)
 
+	_apply_quality()
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
 		_apply_interface_settings()
 		return
@@ -311,6 +337,19 @@ func apply_settings() -> void:
 		else DisplayServer.VSYNC_DISABLED
 	)
 	_apply_interface_settings()
+
+
+func _apply_quality() -> void:
+	if not is_inside_tree():
+		return
+	var nivel: Dictionary = QUALITY[quality]
+	var tela := get_tree().root
+	tela.msaa_3d = nivel["msaa"]
+	tela.scaling_3d_scale = nivel["escala"]
+	RenderingServer.directional_soft_shadow_filter_set_quality(nivel["filtro"])
+	if nivel["sombra"] > 0:
+		RenderingServer.directional_shadow_atlas_set_size(nivel["sombra"], false)
+	get_tree().call_group("quality_settings", "apply_quality")
 
 
 func _apply_interface_settings() -> void:
@@ -339,6 +378,14 @@ func set_camera_zoom(context: String, value: float) -> void:
 
 func _sanitize_resolution(value: String) -> String:
 	return value if RESOLUTION_PRESETS.has(value) else DEFAULT_RESOLUTION_PRESET
+
+
+func _sanitize_camera(value: String) -> String:
+	return value if value in CAMERA_MODES else str(CAMERA_MODES[0])
+
+
+func _sanitize_quality(value: String) -> String:
+	return value if QUALITY.has(value) else "alta"
 
 
 func sanitize_interface_scale(value: float) -> float:

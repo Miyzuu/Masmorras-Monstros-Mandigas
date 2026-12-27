@@ -10,32 +10,48 @@ config_version=5
 
 [application]
 
-config/name="3M: Monstros Masmorras & Mandingas"
-config/version="V.0.3.9"
+config/name="3M (Monstros Masmorras e Mandingas)"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/3M - Jogo Novo 3D (C++)"
+config/version="3D V.0.1.0"
 run/main_scene="res://scenes/title_menu.tscn"
 config/features=PackedStringArray("4.7")
 
 [audio]
 
-busses/default_bus_layout="res://default_bus_layout.tres"
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
 AudioManager="*res://scripts/audio_manager.gd"
+Desempenho="*res://desempenho.gd"
 GameState="*res://scripts/game_state.gd"
+Relogio="*res://relogio.gd"
 SaveManager="*res://scripts/save_manager.gd"
 
 [display]
 
 window/size/viewport_width=768
 window/size/viewport_height=512
-window/size/window_width_override=768
-window/size/window_height_override=512
+window/size/window_width_override=1152
+window/size/window_height_override=768
 window/stretch/mode="canvas_items"
+
+[physics]
+
+common/physics_interpolation=true
+
+[shader_globals]
+
+corpos={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
 
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.0549, 0.0431, 0.0314, 1)
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+lights_and_shadows/directional_shadow/16_bits=false
+anti_aliasing/quality/msaa_3d=2

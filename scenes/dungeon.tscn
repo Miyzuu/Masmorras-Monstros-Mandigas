@@ -201,24 +201,11 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.01, 0.01, 0.014, 0.8)
 
-[node name="Dialog" type="ColorRect" parent="DialogLayer/ExitPrompt"]
+[node name="Dialog" type="Panel" parent="DialogLayer/ExitPrompt"]
 offset_left = 154.0
 offset_top = 136.0
 offset_right = 614.0
 offset_bottom = 376.0
-color = Color(0.08, 0.075, 0.08, 0.99)
-
-[node name="Border" type="ReferenceRect" parent="DialogLayer/ExitPrompt/Dialog"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-border_color = Color(0.439, 0.314, 0.2, 1)
-border_width = 3.0
-editor_only = false
 
 [node name="Title" type="Label" parent="DialogLayer/ExitPrompt/Dialog"]
 offset_left = 24.0
