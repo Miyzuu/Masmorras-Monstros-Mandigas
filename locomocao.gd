@@ -12,6 +12,7 @@ const DESACELERA := 4.0
 const SOLTA := 2.5 # o quanto o clipe parada perde no começo
 const PARA := 6.0 # parada curta de quem anda
 const GIRO := 10.0 # rad/s
+const ESQUIVA := 0.45 # s; o corpo avança uns 2,4 m
 const APOIO_D := 0.36 # s do clipe parada em que o pé direito apoia; o esquerdo apoia em 0
 const APOIO_E := 0.62 # segundo apoio do pé esquerdo, já a 1,4 m/s
 # m/s medidos nos clipes do Lampião a cada 0,02 s, na escala 1
@@ -28,6 +29,8 @@ var tempo := 0.0 # s dentro de arranque ou parada
 var rumo := Vector3.BACK
 var fator := 1.0 # bônus de velocidade do personagem: acelera corpo e clipe juntos
 var batida := 0 # quadros seguidos sem sair do lugar
+var esquiva := 0.0 # s que faltam da esquiva
+var cansado := false # sem energia: só anda
 
 
 func _init(c: CharacterBody3D, a: AnimationPlayer) -> void:
@@ -36,8 +39,28 @@ func _init(c: CharacterBody3D, a: AnimationPlayer) -> void:
 	toca("parado", 0.0, 0.0)
 
 
+func esquivar(para_onde: Vector3) -> void:
+	esquiva = ESQUIVA
+	rumo = para_onde
+	batida = 0
+	toca("corrida", 0.25, 0.08)
+
+
 ## tecla: direção no chão do mundo (x, z), já girada pela câmera.
-func passo(delta: float, tecla: Vector2, correr: bool, rota: Array[Vector3]) -> void:
+## frente: para onde o corpo olha, andando para qualquer lado; NAN segue o passo.
+func passo(delta: float, tecla: Vector2, correr: bool, rota: Array[Vector3], frente := NAN) -> void:
+	if esquiva > 0.0:
+		gira(rumo, delta * 2.0)
+		rapidez = lerpf(3.2, 7.4, esquiva / ESQUIVA)
+		esquiva = maxf(0.0, esquiva - delta)
+		corpo.velocity = Vector3(rumo.x * rapidez, corpo.velocity.y - 9.8 * delta, rumo.z * rapidez)
+		corpo.move_and_slide()
+		anim.speed_scale = 1.5
+		rapidez = minf(rapidez, CORRER)
+		rende = 1.0
+		return
+	var solto := is_nan(frente)
+	correr = correr and solto and not cansado
 	delta *= fator
 	var quer := 0.0
 	var teto := INF
@@ -45,21 +68,26 @@ func passo(delta: float, tecla: Vector2, correr: bool, rota: Array[Vector3]) -> 
 	if tecla != Vector2.ZERO:
 		rota.clear()
 		quer = CORRER if correr else ANDAR
-		gira(Vector3(tecla.x, 0, tecla.y), delta)
-		rumo = Vector3(sin(corpo.rotation.y), 0, cos(corpo.rotation.y))
+		if solto:
+			gira(Vector3(tecla.x, 0, tecla.y), delta)
+			rumo = Vector3(sin(corpo.rotation.y), 0, cos(corpo.rotation.y))
+		else:
+			rumo = Vector3(tecla.x, 0, tecla.y).normalized()
 	elif not rota.is_empty():
 		# clique: corre se estiver longe, chega andando e para no ponto
 		falta = plano(rota[0] - corpo.position)
 		var resta := falta.length()
 		for i in range(1, rota.size()):
 			resta += rota[i - 1].distance_to(rota[i])
-		quer = CORRER if resta > (2.0 if clipe in ["arranque", "corrida"] else 3.5) else ANDAR
+		quer = CORRER if resta > (2.0 if clipe in ["arranque", "corrida"] else 3.5) and not cansado else ANDAR
 		teto = maxf(sqrt(2.0 * PARA * resta), 0.15)
 		if falta.length() > 0.001:
 			gira(falta, delta)
 			# correndo segue o corpo, em curva; andando vai reto, senão não acerta o ponto
 			rumo = Vector3(sin(corpo.rotation.y), 0, cos(corpo.rotation.y)) if rapidez > ANDAR else falta.normalized()
 
+	if not solto:
+		corpo.rotation.y = rotate_toward(corpo.rotation.y, frente, GIRO * 1.6 * delta)
 	if batida >= 3:
 		rapidez = 0.5 if quer > 0.0 else 0.0 # empurra de leve, parado, até a passagem abrir
 		toca("parado", 0.0)
@@ -85,6 +113,8 @@ func passo(delta: float, tecla: Vector2, correr: bool, rota: Array[Vector3]) -> 
 	anim.speed_scale = fator
 	if clipe in ["caminhada", "corrida"]:
 		anim.speed_scale = fator * clampf(rapidez * rende / (ANDAR if clipe == "caminhada" else CORRER), 0.4, 2.3)
+		if not solto and rumo.dot(Vector3(sin(corpo.rotation.y), 0, cos(corpo.rotation.y))) < -0.3:
+			anim.speed_scale *= -1.0 # de costas, o passo toca ao contrário
 
 
 func anda(quer: float, delta: float) -> void:

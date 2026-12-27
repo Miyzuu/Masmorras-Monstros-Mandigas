@@ -66,3 +66,15 @@ Os três modelos do Sketchfab usam a licença Creative Commons Attribution 4.0 (
 ## Feito neste projeto
 
 Correias de coxa, cabelo, pintura do rosto, esqueleto, pesos, adaptação dos movimentos, simulação do tecido, texturas recoloridas e textura de couro da manga longa (gerada por código, sem imagem de terceiros).
+
+## Carabina e peixeira
+
+`modelos/armas.glb`: desenho próprio do projeto, gerado por `assets/art/tools/armas.py` no Blender. Nenhum modelo de terceiros.
+
+## Mapas de altura
+
+`texturas/*_alt.png`: derivados das texturas CC0 listadas neste arquivo, por `texturas/alturas.py`.
+
+## Cor e brilho dos materiais
+
+`texturas/*_cor.jpg`, `*_uso.png` e `*_bri.png`: derivados das mesmas texturas CC0. `aco`, `latao`, `ferro`, `couro` e `coronha`: gerados pelo projeto em `texturas/materiais.py`, sem imagem de terceiros.

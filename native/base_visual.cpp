@@ -449,6 +449,27 @@ static void m_normais(Args, void *ret) { devolve(PV, ret, M.n); }
 static void m_cores(Args, void *ret) { devolve(PC, ret, M.c); }
 static void m_indices(Args, void *ret) { devolve(PI32, ret, M.i); }
 
+// LOD conservador para o plano opaco y=0. Não altera normais, contornos ou o BVH.
+// Recebe posições mundiais (locais para o pedrisco, que só gira em Y e escala).
+static void m_lod_solo(Args a, void *ret) {
+	const int64_t np = conta(PV, a[0]), ni = conta(PI32, a[1]);
+	const V *p = dados<V>(PV, a[0]);
+	const int32_t *idx = dados<int32_t>(PI32, a[1]);
+	std::vector<int32_t> lod;
+	lod.reserve(ni);
+	for (int64_t k = 0; k + 2 < ni; k += 3) {
+		const int32_t *t = idx + k;
+		if (std::min({t[0], t[1], t[2]}) < 0 || std::max({t[0], t[1], t[2]}) >= np) {
+			lod.clear();
+			break;
+		}
+		if (std::max({p[t[0]].y, p[t[1]].y, p[t[2]].y}) >= -0.001f)
+			lod.insert(lod.end(), t, t + 3);
+	}
+	if (lod.size() == size_t(ni)) lod.clear();
+	devolve(PI32, ret, lod);
+}
+
 // juntar(pontos, indices): soma um obstáculo à cena; vazio limpa tudo
 static void m_juntar(Args a, void *ret) {
 	int64_t np = conta(PV, a[0]), ni = conta(PI32, a[1]);
@@ -497,6 +518,7 @@ struct Metodo { const char *nome; void (*f)(Args, void *); GDExtensionVariantTyp
 static Metodo METODOS[] = {
 	{"malha", m_malha, INT, 3, {INT, INT, PF}}, {"pontos", m_pontos, PV, 0, {}}, {"normais", m_normais, PV, 0, {}},
 	{"cores", m_cores, PC, 0, {}}, {"indices", m_indices, PI32, 0, {}}, {"juntar", m_juntar, INT, 2, {PV, PI32}},
+	{"lod_solo", m_lod_solo, PI32, 2, {PV, PI32}},
 	{"oclusao", m_oclusao, PF, 3, {PV, PV, REAL}}, {"escurecer", m_escurecer, PC, 3, {PC, PF, REAL}},
 };
 static void por_ponteiro(void *u, GDExtensionClassInstancePtr, const GDExtensionConstTypePtr *a, GDExtensionTypePtr r) { static_cast<Metodo *>(u)->f(a, r); }

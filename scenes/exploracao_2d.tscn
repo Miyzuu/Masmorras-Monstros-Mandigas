@@ -357,25 +357,12 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.02, 0.015, 0.01, 0.78)
 
-[node name="Dialog" type="ColorRect" parent="DialogLayer/DungeonPrompt" unique_id=441854752]
+[node name="Dialog" type="Panel" parent="DialogLayer/DungeonPrompt" unique_id=441854752]
 layout_mode = 0
 offset_left = 164.0
 offset_top = 145.0
 offset_right = 604.0
 offset_bottom = 367.0
-color = Color(0.098, 0.071, 0.047, 0.98)
-
-[node name="Border" type="ReferenceRect" parent="DialogLayer/DungeonPrompt/Dialog" unique_id=573380960]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-border_color = Color(0.439, 0.314, 0.2, 1)
-border_width = 3.0
-editor_only = false
 
 [node name="Title" type="Label" parent="DialogLayer/DungeonPrompt/Dialog" unique_id=1583476746]
 layout_mode = 0

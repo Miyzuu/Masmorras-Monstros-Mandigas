@@ -1,6 +1,6 @@
 # Procedência e Licença Técnica dos Assets de Arte
 
-- **Projeto:** Monstros, Masmorras e Mandingas / Pindorama Fantástica
+- **Projeto:** 3M (Monstros Masmorras e Mandingas), desenvolvido pela MyLabs
 - **Autor/Geração Técnica:** Artista Técnico 2D do projeto via scripts determinísticos em Python (Pillow 12.3.0).
 - **Paleta Oficial:** `paleta_sertao_16` (16 cores exatas mapeadas em `palette/paleta_sertao_16.gpl`).
 - **Assets Externos Incorporados:** Nenhum. Todas as texturas, losangos isométricos, paredes, cactos, arbustos, variações de personagens e sprites de chefão foram produzidos pixel a pixel de forma determinística e procedural interna.
@@ -184,3 +184,25 @@ aprovações e limitações de licença não são alterados por esta confirmaç�
 
 - Validação: SHA-256 recalculado localmente em 17/09/2026; os seis arquivos
   estão incluídos no commit local `52dce5b` e não foram publicados.
+
+## Ícones da HUD em 3D — 27/12/2026
+
+- `assets/art/ui/icones_3d.png`: gerado por `assets/art/tools/icones.gd` e `icones.py`.
+- Poção, chapéu, busto, pernas, botas e mão são fotos do Lampião v18. Valem os créditos e as licenças de
+  `estudo-lampiao-sketchfab/revisao-v18/CREDITOS.md`, com as mesmas pendências de procedência.
+- Sol, lua, relógio, moeda, balas, carabina e peixeira são formas montadas em código, sem material de terceiros.
+
+## Sons de impacto dos ataques, mapa 3D (27/12/2026)
+
+- Cinco recortes de prévias MP3 do Freesound, **CC0 1.0** lida na página em 22/12/2026 (`GAME/pacote-sfx-candidatos-2026-12-22-v1/manifest.md`, com SHA-256 das prévias). Tratamento em `assets/art/tools/sons_impacto.py`: mono, recorte, pico em −3 dBFS, entrada e saída suaves.
+- `golpe_no_ar.wav`: síntese própria, ruído filtrado com semente fixa, no mesmo programa. Sem material externo.
+- Formato: WAV PCM mono, 44,1 kHz, 16 bits. Escolhidos por medida; não ouvidos pela IA. **Aprovados pelo Caio em 27/12/2026.**
+
+| Arquivo | Origem | Página | Trecho | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `impacto_terra.wav` | dirt/gravel footstep 4, Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/223153/ | 0,00 a 0,42 s | `134a60104b30f8b8636356b30947e2c371fc3f06ab1af42459647951cba19e2c` |
+| `impacto_pedra.wav` | Foot_Stone1.wav, mitchanary | https://freesound.org/people/mitchanary/sounds/505135/ | 0,035 a 0,295 s | `06896a30bf4a98476379e8cb90654ebdc42d2f556780f616d44e96f5567b2b19` |
+| `impacto_madeira.wav` | Wood knock, Raclure | https://freesound.org/people/Raclure/sounds/405549/ | 0,115 a 0,335 s | `c6557ba57992abde82a2222c5170ad4c008493b1498b39c102e818ef9147a883` |
+| `defesa.wav` | Knife jab to steel.wav, nicktermer | https://freesound.org/people/nicktermer/sounds/259547/ | 0,112 a 0,312 s | `3d5a09d37664988196d03030d61c6d51e0337eb4fcbb9742452650bdb4575758` |
+| `aparo.wav` | Sword Clash, loudernoises | https://freesound.org/people/loudernoises/sounds/334169/ | 0,022 a 0,442 s | `d60807ab9a397ee4e3f74020d20f91e854feb9c7565c9544a1daf3b676fb799f` |
+| `golpe_no_ar.wav` | síntese própria | – | – | `e63d1917897c6604b22023a485a42934f5a76728dfbc18e6b63306cec11d1803` |

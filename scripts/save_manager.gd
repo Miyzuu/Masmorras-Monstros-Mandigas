@@ -16,6 +16,13 @@ const DEFAULT_FULLSCREEN := false
 const DEFAULT_VSYNC := true
 const DEFAULT_RESOLUTION_PRESET := "1152x768"
 const CAMERA_MODES := ["terceira", "isometrica"]
+# escala: parte da resolução em que o 3D é desenhado; o HUD fica sempre nítido
+const QUALITY := {
+	"ultra": {"msaa": Viewport.MSAA_4X, "escala": 1.25, "sombra": 8192, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA},
+	"alta": {"msaa": Viewport.MSAA_4X, "escala": 1.0, "sombra": 4096, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
+	"media": {"msaa": Viewport.MSAA_2X, "escala": 0.8, "sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+	"baixa": {"msaa": Viewport.MSAA_DISABLED, "escala": 0.6, "sombra": 0, "filtro": RenderingServer.SHADOW_QUALITY_HARD},
+}
 const DEFAULT_INTERFACE_SCALE := 1.0
 const DEFAULT_INTERFACE_ICONS_VISIBLE := true
 const INTERFACE_SCALE_MIN := 0.5
@@ -37,6 +44,7 @@ var fullscreen_enabled := DEFAULT_FULLSCREEN
 var vsync_enabled := DEFAULT_VSYNC
 var resolution_preset := DEFAULT_RESOLUTION_PRESET
 var camera_mode: String = CAMERA_MODES[0]
+var quality := "alta"
 var interface_scale := DEFAULT_INTERFACE_SCALE
 var interface_icons_visible := DEFAULT_INTERFACE_ICONS_VISIBLE
 var exploration_zoom := 1.0
@@ -202,6 +210,7 @@ func get_settings_snapshot() -> Dictionary:
 		"fullscreen": fullscreen_enabled,
 		"vsync": vsync_enabled,
 		"camera_mode": camera_mode,
+		"quality": quality,
 		"interface_scale": interface_scale,
 		"interface_icons_visible": interface_icons_visible,
 		"exploration_zoom": exploration_zoom,
@@ -220,6 +229,7 @@ func get_default_settings() -> Dictionary:
 		"fullscreen": DEFAULT_FULLSCREEN,
 		"vsync": DEFAULT_VSYNC,
 		"camera_mode": CAMERA_MODES[0],
+		"quality": "alta",
 		"interface_scale": DEFAULT_INTERFACE_SCALE,
 		"interface_icons_visible": DEFAULT_INTERFACE_ICONS_VISIBLE,
 		"exploration_zoom": 1.0,
@@ -237,6 +247,7 @@ func apply_settings_snapshot(settings: Dictionary, persist: bool = true) -> void
 	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
 	vsync_enabled = bool(settings.get("vsync", vsync_enabled))
 	camera_mode = _sanitize_camera(str(settings.get("camera_mode", camera_mode)))
+	quality = _sanitize_quality(str(settings.get("quality", quality)))
 	interface_scale = sanitize_interface_scale(float(settings.get("interface_scale", interface_scale)))
 	interface_icons_visible = bool(settings.get("interface_icons_visible", interface_icons_visible))
 	exploration_zoom = clampf(float(settings.get("exploration_zoom", exploration_zoom)), 0.85, 1.25)
@@ -271,6 +282,7 @@ func load_settings() -> void:
 	resolution_preset = _sanitize_resolution(str(config.get_value("video", "resolution", legacy_resolution)))
 	fullscreen_enabled = bool(RESOLUTION_PRESETS[resolution_preset]["fullscreen"])
 	camera_mode = _sanitize_camera(str(config.get_value("video", "camera_mode", CAMERA_MODES[0])))
+	quality = _sanitize_quality(str(config.get_value("video", "quality", "alta")))
 	interface_scale = sanitize_interface_scale(float(config.get_value("interface", "scale", DEFAULT_INTERFACE_SCALE)))
 	interface_icons_visible = bool(config.get_value("interface", "icons_visible", DEFAULT_INTERFACE_ICONS_VISIBLE))
 	exploration_zoom = clampf(float(config.get_value("game", "exploration_zoom", 1.0)), 0.85, 1.25)
@@ -290,6 +302,7 @@ func save_settings() -> bool:
 	config.set_value("video", "vsync", vsync_enabled)
 	config.set_value("video", "resolution", resolution_preset)
 	config.set_value("video", "camera_mode", camera_mode)
+	config.set_value("video", "quality", quality)
 	config.set_value("interface", "scale", interface_scale)
 	config.set_value("interface", "icons_visible", interface_icons_visible)
 	config.set_value("game", "exploration_zoom", exploration_zoom)
@@ -306,6 +319,7 @@ func apply_settings() -> void:
 		audio_manager.call("set_bgm_volume", music_volume)
 		audio_manager.call("set_sfx_volume", effects_volume)
 
+	_apply_quality()
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
 		_apply_interface_settings()
 		return
@@ -323,6 +337,19 @@ func apply_settings() -> void:
 		else DisplayServer.VSYNC_DISABLED
 	)
 	_apply_interface_settings()
+
+
+func _apply_quality() -> void:
+	if not is_inside_tree():
+		return
+	var nivel: Dictionary = QUALITY[quality]
+	var tela := get_tree().root
+	tela.msaa_3d = nivel["msaa"]
+	tela.scaling_3d_scale = nivel["escala"]
+	RenderingServer.directional_soft_shadow_filter_set_quality(nivel["filtro"])
+	if nivel["sombra"] > 0:
+		RenderingServer.directional_shadow_atlas_set_size(nivel["sombra"], false)
+	get_tree().call_group("quality_settings", "apply_quality")
 
 
 func _apply_interface_settings() -> void:
@@ -355,6 +382,10 @@ func _sanitize_resolution(value: String) -> String:
 
 func _sanitize_camera(value: String) -> String:
 	return value if value in CAMERA_MODES else str(CAMERA_MODES[0])
+
+
+func _sanitize_quality(value: String) -> String:
+	return value if QUALITY.has(value) else "alta"
 
 
 func sanitize_interface_scale(value: float) -> float:

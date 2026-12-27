@@ -10,7 +10,9 @@ config_version=5
 
 [application]
 
-config/name="3M - Jogo Novo 3D (C++)"
+config/name="3M (Monstros Masmorras e Mandingas)"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/3M - Jogo Novo 3D (C++)"
 config/version="3D V.0.1.0"
 run/main_scene="res://scenes/title_menu.tscn"
 config/features=PackedStringArray("4.7")
@@ -22,6 +24,7 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 [autoload]
 
 AudioManager="*res://scripts/audio_manager.gd"
+Desempenho="*res://desempenho.gd"
 GameState="*res://scripts/game_state.gd"
 Relogio="*res://relogio.gd"
 SaveManager="*res://scripts/save_manager.gd"
@@ -37,6 +40,13 @@ window/stretch/mode="canvas_items"
 [physics]
 
 common/physics_interpolation=true
+
+[shader_globals]
+
+corpos={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
 
 [rendering]
 

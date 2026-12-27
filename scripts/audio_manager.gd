@@ -8,6 +8,7 @@ const BUS_MASTER := "Master"
 const BUS_BGM := "BGM"
 const BUS_SFX := "SFX"
 const SFX_POOL_SIZE := 10
+const SFX_3D_POOL_SIZE := 8
 const SAMPLE_RATE := 22050
 const LAPADA_SECA_VOLUME_DB := -2.0
 const RIFLE_SHOT_VOLUME_DB := 0.0
@@ -35,10 +36,18 @@ const FILE_SFX_PATHS := {
 	"moeda_popup": "res://assets/art/audio/moeda_popup.wav",
 	"vitoria_boss_masmorra": "res://assets/art/audio/vitoria_boss_masmorra.wav",
 	"subir_nivel": "res://assets/art/audio/subir_nivel.wav",
+	"golpe_no_ar": "res://assets/art/audio/golpe_no_ar.wav",
+	"impacto_terra": "res://assets/art/audio/impacto_terra.wav",
+	"impacto_pedra": "res://assets/art/audio/impacto_pedra.wav",
+	"impacto_madeira": "res://assets/art/audio/impacto_madeira.wav",
+	"defesa": "res://assets/art/audio/defesa.wav",
+	"aparo": "res://assets/art/audio/aparo.wav",
 }
 
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_index := 0
+var _sfx_3d_players: Array[AudioStreamPlayer3D] = []
+var _sfx_3d_index := 0
 var _bgm_player: AudioStreamPlayer
 var _synth_cache: Dictionary = {}
 
@@ -121,6 +130,31 @@ func play_sfx(sound: Variant, pitch_scale: float = 1.0, volume_db: float = 0.0) 
 	player.stream = stream
 	player.pitch_scale = clampf(pitch_scale, 0.5, 2.0)
 	player.volume_db = resolved_volume_db
+	player.play()
+	return player
+
+
+## Toca um som num ponto do mapa 3D. Prefira arquivo mono: do estéreo, de lado só se ouve um canal.
+func play_sfx_3d(sound_name: String, onde: Vector3, pitch_scale: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer3D:
+	var stream := _resolve_named_sfx(sound_name)
+	if stream == null:
+		return null
+	if _sfx_3d_players.is_empty():
+		for i in range(SFX_3D_POOL_SIZE):
+			var novo := AudioStreamPlayer3D.new()
+			novo.bus = BUS_SFX
+			novo.unit_size = 7.0
+			novo.max_distance = 45.0
+			add_child(novo)
+			_sfx_3d_players.append(novo)
+	var player := _sfx_3d_players[_sfx_3d_index]
+	_sfx_3d_index = (_sfx_3d_index + 1) % SFX_3D_POOL_SIZE
+	player.stream = stream
+	player.pitch_scale = clampf(pitch_scale, 0.5, 2.0)
+	player.volume_db = volume_db
+	# de perto, o mesmo volume de play_sfx: a voz 3D sai 3 dB mais baixa; o padrão igualaria todos os sons
+	player.max_db = minf(volume_db + 3.0, 6.0)
+	player.global_position = onde
 	player.play()
 	return player
 

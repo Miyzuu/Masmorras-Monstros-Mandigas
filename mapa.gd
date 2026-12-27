@@ -11,6 +11,16 @@ const PORTA := Vector2i(15, 3)
 const Locomocao := preload("res://locomocao.gd")
 const Ceu := preload("res://ceu.gd")
 const Jogo := preload("res://jogo.gd")
+const Potes := preload("res://potes.gd")
+const Bebe := preload("res://bebe.gd")
+const Armas := preload("res://armas.gd")
+const Combate := preload("res://combate.gd")
+const Impacto := preload("res://impacto.gd")
+const Vegetacao := preload("res://vegetacao.gd")
+const Ultra := preload("res://ultra.gd")
+const Agua := preload("res://agua.gd")
+const Luzes := preload("res://luzes.gd")
+const Horizonte := preload("res://horizonte.gd")
 const OMBRO := Vector3(0, 1.55, 0) # ponto do corpo em volta do qual a câmera gira
 const DISTANCIA := 4.0 # m da câmera ao Lampião, com zoom 1
 const HUD := -0.5 # m: baixa o quadro para o HUD não cobrir o Lampião
@@ -33,6 +43,8 @@ const ENTORNO := {
 }
 # raio do corpo de cada forma na escala 1, em metros
 const RAIO := {"mandacaru": 0.42, "pedra": 0.5, "xique_xique": 0.45, "xique-xique": 0.42, "arbusto": 0.35, "arbusto-seco": 0.35, "cacto-jovem": 0.42, "pilar-taipa": 0.42}
+# quanto do raio o pé ocupa; nas outras, 0,6
+const PE := {"pedra": 1.35, "xique_xique": 1.2, "xique-xique": 1.1, "cacto-jovem": 1.2, "pilar-taipa": 0.95}
 # monte de pedra em volta da porta
 const MONTE := [Vector2i(15, 3), Vector2i(16, 3), Vector2i(17, 3), Vector2i(15, 2), Vector2i(16, 2), Vector2i(17, 2)]
 # tipo: [textura, cor média linear dela]
@@ -40,6 +52,7 @@ const TEXTURAS := {
 	"barro": ["clay_plaster", Color(0.169, 0.102, 0.045)],
 	"pedra": ["sandstone_cracks", Color(0.643, 0.361, 0.179)],
 	"madeira": ["weathered_planks", Color(0.082, 0.058, 0.044)],
+	"ferro": ["ferro", Color(0.061, 0.041, 0.033)],
 }
 const VENTO := 2.6 # m/s, em +X
 # célula: [arquivo em modelos/, altura em metros]; sem o arquivo, usa a malha de formas.gd
@@ -55,8 +68,18 @@ var hero: CharacterBody3D
 var anim: AnimationPlayer
 var loco: Locomocao
 var camera: Camera3D
-var pivo: SpringArm3D # gira com o mouse e encurta quando algo tapa a câmera
+var pivo: SpringArm3D # gira com o mouse e encurta só no chão
+var tapam := {} # peça: caixa dela no mundo; some da vista quando fica entre a câmera e o Lampião
 var modelo: Node3D
+var bebe: Bebe
+var armas: Armas
+var combate: Combate
+var impacto: Impacto
+var vegetacao: Vegetacao
+var agua: Agua
+var luzes: Luzes
+var horizonte: Horizonte
+var escondida := false # cabeça fora da vista em primeira pessoa
 var grade := AStarGrid2D.new()
 var route: Array[Vector3] = []
 var travado := 0
@@ -111,14 +134,15 @@ func material(cor: Color, grao: float, relevo: float, tipo := "barro", desvio :=
 	var media: Color = t[1]
 	var c := cor.srgb_to_linear()
 	var mat := StandardMaterial3D.new()
+	mat.set_meta("tipo", tipo) # ultra.gd acha a altura por aqui
 	mat.albedo_color = Color(c.r / media.r, c.g / media.g, c.b / media.b).linear_to_srgb()
-	mat.albedo_texture = load(base + "_diff.jpg")
+	mat.albedo_texture = load(base + ("_diff.jpg" if tipo == "ferro" else "_cor.jpg")) # com sujeira e desgaste: texturas/materiais.py
 	mat.vertex_color_use_as_albedo = true # oclusão das formas
 	mat.normal_enabled = true
 	mat.normal_texture = load(base + "_nor_gl.jpg")
 	mat.normal_scale = relevo * 2.4
 	mat.ao_enabled = true
-	mat.ao_texture = load(base + "_arm.jpg")
+	mat.ao_texture = load(base + "_uso.png")
 	mat.ao_light_affect = 0.8
 	mat.roughness_texture = mat.ao_texture
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
@@ -133,7 +157,8 @@ func material(cor: Color, grao: float, relevo: float, tipo := "barro", desvio :=
 	mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 	mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 	mat.detail_albedo = ruidos["sujeira"]
-	mat.detail_normal = grao_fino()[1]
+	if tipo in ["barro", "pedra"]: # grão de terra; na madeira e no ferro ele apaga o veio e a martelada
+		mat.detail_normal = grao_fino()[1]
 	mat.uv2_triplanar = true
 	mat.uv2_scale = Vector3.ONE * 0.4
 	mat.uv2_offset = Vector3(0, desvio * 3.0, 0)
@@ -215,7 +240,7 @@ func colisoes() -> void:
 	var tam := Vector3(grade.region.size.x, 0, grade.region.size.y) * CELULA
 	var meio := Vector3(BOARD.x - 1, 0, BOARD.y - 1) * CELULA / 2
 	colisor(corpo, meio - Vector3(0, 0.5, 0), caixa(tam + Vector3(2, 1, 2)))
-	# bordas invisíveis em camada própria: seguram o Lampião, mas não a câmera
+	# bordas invisíveis e peças em camada própria: seguram o Lampião, mas não a câmera
 	var borda := StaticBody3D.new()
 	borda.collision_layer = 2
 	add_child(borda)
@@ -224,7 +249,7 @@ func colisoes() -> void:
 		colisor(borda, meio + Vector3(0, 1, lado * (tam.z / 2 + 0.5)), caixa(Vector3(tam.x + 2, 2, 1)))
 	for c: Vector2i in MONTE:
 		grade.set_point_solid(c)
-		colisor(corpo, mundo(c) + Vector3(0, 1, 0), caixa(Vector3(CELULA, 2, CELULA)))
+		colisor(borda, mundo(c) + Vector3(0, 1, 0), caixa(Vector3(CELULA, 2, CELULA)))
 	for c: Vector2i in PECAS.keys() + ENTORNO.keys():
 		if c == PORTA:
 			continue
@@ -233,13 +258,13 @@ func colisoes() -> void:
 		var tronco := CylinderShape3D.new()
 		tronco.radius = clampf(RAIO[d[0]] * (d[2] if d.size() > 2 else 1.0), 0.28, 0.42)
 		tronco.height = 2.0
-		colisor(corpo, mundo(c) + Vector3(0, 1, 0), tronco)
+		colisor(borda, mundo(c) + Vector3(0, 1, 0), tronco)
 
 
 func limites(no: Node, base := Transform3D.IDENTITY) -> AABB:
 	var t := base * (no as Node3D).transform if no is Node3D else base
 	var total := AABB()
-	if no is MeshInstance3D:
+	if no is MeshInstance3D and no.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: # sem a sombra de contato
 		total = t * (no as MeshInstance3D).get_aabb()
 	for filho in no.get_children():
 		var parte := limites(filho, t)
@@ -356,9 +381,9 @@ func portal(pos: Vector3) -> void:
 	folha = Node3D.new()
 	folha.position = Vector3(0.49, 0, 0.34) # dobradiça à direita: aberta, a folha não tapa o vão para a câmera
 	no.add_child(folha)
-	var ferro := material(Color("4a443a"), 1.0, 0.4)
-	ferro.metallic = 0.6
-	ferro.roughness = 0.55
+	var ferro := material(Color("4a443a"), 2.2, 0.5, "ferro")
+	ferro.metallic = 0.35
+	ferro.metallic_specular = 0.8
 	for i in 5:
 		talha(folha, Vector3(-0.1 - i * 0.196, 1.1 - 0.012 * (i % 2), 0), Vector3(0.187, 2.13, 0.08), material(Color("6f4a34"), 0.55, 0.9, "madeira", 0.055 + i / 9.0), Vector3.ZERO, 0.014, 0.007) # uma tábua da textura para cada tábua
 	for y: float in [0.45, 1.65]:
@@ -406,8 +431,11 @@ func chao() -> ShaderMaterial:
 		mat.set_shader_parameter(t[0] + "_cor", load("res://texturas/%s_diff.jpg" % t[1]))
 		mat.set_shader_parameter(t[0] + "_normal", load("res://texturas/%s_nor_gl.jpg" % t[1]))
 	mat.set_shader_parameter("grao", grao_fino()[0])
+	mat.set_shader_parameter("sorteio", preload("res://texturas/sorteio.res"))
 	mat.set_shader_parameter("grao_normal", grao_fino()[1])
 	mat.set_shader_parameter("barro_arm", preload("res://texturas/mud_cracked_dry_03_arm.jpg"))
+	mat.set_shader_parameter("barro_bri", preload("res://texturas/mud_cracked_dry_03_bri.png"))
+	mat.set_shader_parameter("areia_bri", preload("res://texturas/Ground093C_bri.png"))
 	mat.set_shader_parameter("barro_media", Vector3(0.634, 0.403, 0.226))
 	mat.set_shader_parameter("areia_media", Vector3(0.6, 0.48, 0.293))
 	var plano := PlaneMesh.new()
@@ -424,35 +452,64 @@ func entorno() -> void:
 		var no := objeto(self, formas.call(d[0], d[1]), mundo(c), d[2], Vector3(0, d[1] * 1.7, 0))
 		if d[0] == "pedra":
 			no.material_override = rocha()
+		tapam[no] = limites(no)
 	# pedrisco só no pé das peças
 	var sorte := RandomNumberGenerator.new()
 	sorte.seed = 7
-	var pedrisco := MultiMesh.new()
-	pedrisco.transform_format = MultiMesh.TRANSFORM_3D
-	pedrisco.mesh = Formas.pedra(31, 12, 7)
-	pedrisco.mesh.surface_set_material(0, rocha())
+	var pedrisco := Formas.pedrisco(31)
+	pedrisco.surface_set_material(0, rocha())
 	var pes: Array = PECAS.keys() + ENTORNO.keys()
-	pedrisco.instance_count = pes.size() * 7
-	for i in pedrisco.instance_count:
+	var locais: Array[Transform3D] = []
+	for i in pes.size() * 7:
 		var c: Vector2i = pes[i / 7]
 		if i % 7 == 0:
 			contato(self, mundo(c), 0.62 if PECAS.get(c, ENTORNO.get(c))[0] in ["pedra", "pilar-taipa"] else 0.42)
 		var lugar := mundo(c) + Vector3.RIGHT.rotated(Vector3.UP, sorte.randf() * TAU) * sorte.randf_range(0.35, 0.95)
-		pedrisco.set_instance_transform(i, Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.04, 0.13)), lugar))
-	var no_pedrisco := MultiMeshInstance3D.new()
-	no_pedrisco.multimesh = pedrisco
-	add_child(no_pedrisco)
+		var t := Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.04, 0.13)), lugar)
+		if not no_pe(lugar):
+			locais.append(t)
+	setores(pedrisco, locais)
 	# capim seco no pé de algumas peças
-	var capim := MultiMesh.new()
-	capim.transform_format = MultiMesh.TRANSFORM_3D
-	capim.mesh = Formas.capim(5)
-	capim.instance_count = pes.size() * 2
-	for i in capim.instance_count:
+	locais.clear()
+	for i in pes.size() * 2:
 		var lugar := mundo(pes[i / 2]) + Vector3.RIGHT.rotated(Vector3.UP, sorte.randf() * TAU) * sorte.randf_range(0.3, 0.6)
-		capim.set_instance_transform(i, Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.7, 1.2)), lugar))
-	var no_capim := MultiMeshInstance3D.new()
-	no_capim.multimesh = capim
-	add_child(no_capim)
+		var t := Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3.ONE * sorte.randf_range(0.7, 1.2)), lugar)
+		if not no_pe(lugar):
+			locais.append(t)
+	setores(Formas.capim(5), locais)
+
+
+## Dentro do pé de alguma peça ou da poça: ali pedrinha e capim ficariam enterrados.
+func no_pe(p: Vector3) -> bool:
+	if Agua.dentro(p):
+		return true
+	for c: Vector2i in PECAS.keys() + ENTORNO.keys():
+		var d: Array = PECAS.get(c, ENTORNO.get(c))
+		if p.distance_to(mundo(c)) < RAIO.get(d[0], 0.0) * (d[2] if d.size() > 2 else 1.0) * PE.get(d[0], 0.6):
+			return true
+	return p.x > mundo(PORTA).x - 0.75 and p.x < mundo(PORTA).x + 3.1 and absf(p.z - mundo(PORTA).z + 0.4) < 1.15
+
+
+# Mantém a ordem dos sorteios e um único filho da raiz por espécie.
+func setores(malha: Mesh, locais: Array[Transform3D]) -> void:
+	var grupo := Node3D.new()
+	add_child(grupo)
+	var lotes := {}
+	for t in locais:
+		var chave := Vector2i(int(t.origin.x >= BOARD.x * CELULA * 0.5), int(t.origin.z >= BOARD.y * CELULA * 0.5))
+		if not lotes.has(chave):
+			lotes[chave] = []
+		lotes[chave].append(t)
+	for lote: Array in lotes.values():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = malha
+		mm.instance_count = lote.size()
+		for i in lote.size():
+			mm.set_instance_transform(i, lote[i])
+		var no := MultiMeshInstance3D.new()
+		no.multimesh = mm
+		grupo.add_child(no)
 
 
 func vento() -> void:
@@ -514,6 +571,10 @@ func _process(delta: float) -> void:
 	if camera_segue:
 		move_camera(delta)
 	areia.position = Vector3(hero.position.x, 0, hero.position.z)
+	vegetacao.passa()
+	horizonte.pinta(Relogio.hora)
+	luzes.acende(Relogio.hora)
+	agua.reflete()
 	var perto := celula(hero.position) == ENTRADA and jogo._is_dungeon_door_unlocked()
 	folha.rotation.y = lerp_angle(folha.rotation.y, -1.4 if perto else 0.0, 1.0 - exp(-4.0 * delta))
 	var agora := Time.get_ticks_msec() / 1000.0
@@ -550,12 +611,44 @@ func move_camera(delta: float) -> void:
 	# tremor calculado pela câmera do 2D, em pixels
 	camera.h_offset = jogo.camera.offset.x * 0.01
 	camera.v_offset = jogo.camera.offset.y * 0.01 + (0.0 if em_iso else HUD)
-	modelo.visible = em_iso or pivo.get_hit_length() > 0.7 # encostada, a câmera entraria no corpo
+	olho_na_mira(delta)
+	destapa()
 	# o cursor só fica preso para girar a câmera; Alt solta
 	var solto := em_iso or jogo.tem_janela() or Input.is_key_pressed(KEY_ALT)
 	var modo := Input.MOUSE_MODE_VISIBLE if solto else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != modo:
 		Input.mouse_mode = modo
+
+
+## Da terceira para a primeira pessoa e de volta: a câmera corre até o olho e a cabeça some, deixando a sombra.
+func olho_na_mira(delta: float) -> void:
+	combate.mira = 0.0 if em_iso else move_toward(combate.mira, float(combate.mirando), delta / Combate.TRANSICAO)
+	var m := smoothstep(0.0, 1.0, combate.mira)
+	camera.fov = lerpf(60.0, 46.0, m)
+	if m > 0.0:
+		var olho := hero.get_global_transform_interpolated().origin + Vector3(0, 1.62, 0) - Basis(Vector3.UP, giro.y).z * 0.12
+		pivo.position = pivo.position.lerp(olho, m)
+		pivo.spring_length *= 1.0 - m
+		camera.v_offset *= 1.0 - m
+	if escondida != (m > 0.4):
+		escondida = not escondida
+		for nome: String in ["Cabeca", "Barba", "Chapeu"]:
+			modelo.find_child(nome, true, false).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if escondida else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Peça na frente do Lampião ou em volta da câmera some e deixa só a sombra.
+func destapa() -> void:
+	var olho := camera.get_camera_transform().origin # conta o deslocamento do HUD
+	var peito := hero.get_global_transform_interpolated().origin + Vector3(0, 0.9, 0)
+	for no: Node3D in tapam:
+		var caixa: AABB = tapam[no]
+		var some := not em_iso and not escondida and (caixa.grow(0.2).has_point(olho) or caixa.intersects_segment(olho, peito) != null)
+		if no.get_meta("some", false) == some:
+			continue
+		no.set_meta("some", some)
+		for m: GeometryInstance3D in no.find_children("*", "GeometryInstance3D", true, false) + ([no] if no is GeometryInstance3D else []):
+			if m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if some else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func muda_camera(iso: bool) -> void:
@@ -584,6 +677,7 @@ func _ready() -> void:
 	entorno()
 	for c: Vector2i in PECAS:
 		peca(c, PECAS[c][0], PECAS[c][1])
+		tapam[get_child(-1)] = limites(get_child(-1))
 	Formas.sombrear(self, solo)
 	vento()
 
@@ -601,11 +695,16 @@ func _ready() -> void:
 	if alternativo:
 		alternativo.hide()
 	anim = modelo.find_child("AnimationPlayer", true, false)
+	Potes.espelha(modelo, anim)
 	loco = Locomocao.new(hero, anim)
 	hero.position = mundo(START)
 	hero.rotation.y = PI * 3 / 4
 	contato(hero, Vector3.ZERO, 0.42)
 	add_child(hero)
+	armas = Armas.new()
+	armas.mapa = self
+	bebe = Bebe.new()
+	modelo.find_children("*", "Skeleton3D", true, false)[0].add_child(bebe)
 
 	for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 		m.layers = 3 # recebe também a luz fraca da câmera
@@ -626,6 +725,21 @@ func _ready() -> void:
 	jogo = regras
 	jogo.mapa = self
 	add_child(jogo)
+	combate = Combate.new(self, jogo)
+	impacto = Impacto.new()
+	impacto.mapa = self
+	add_child(impacto)
+	vegetacao = Vegetacao.new(self)
+	horizonte = Horizonte.new(self)
+	add_child(horizonte)
+	luzes = Luzes.new(self)
+	add_child(luzes)
+	agua = Agua.new(self)
+	add_child(agua)
+	var ultra := Ultra.new()
+	ultra.mapa = self
+	add_child(ultra)
+	modelo.find_children("*", "Skeleton3D", true, false)[0].add_child(armas)
 	leva_para(Jogo.para_3d(jogo.player_anchor.position))
 
 	if "--teste" in OS.get_cmdline_user_args():
@@ -636,10 +750,12 @@ func _ready() -> void:
 
 func leva_para(ponto: Vector3) -> void:
 	route.clear()
+	bebe.cancela()
 	hero.position = ponto
 	hero.velocity = Vector3.ZERO
 	hero.reset_physics_interpolation()
 	loco.rapidez = 0.0
+	loco.esquiva = 0.0
 	loco.toca("parado", 0.0, 0.0)
 	pivo.position = ponto + (Vector3.ZERO if em_iso else OMBRO)
 
@@ -651,8 +767,7 @@ func ataca(alvo: Vector3, corpo_a_corpo: bool) -> void:
 	var falta := alvo - hero.position
 	var vira := angle_difference(hero.rotation.y, atan2(falta.x, falta.z))
 	create_tween().tween_property(hero, "rotation:y", hero.rotation.y + vira, 0.12)
-	if corpo_a_corpo:
-		loco.toca("soco", 0.0, 0.1)
+	combate.comeca_golpe()
 
 
 ## Mouse gira a câmera em terceira pessoa. H adianta uma hora, para conferir a luz.
@@ -679,8 +794,9 @@ func clica(ponto: Vector2) -> void:
 
 
 func gira_camera(mexeu: Vector2) -> void:
-	giro.y = wrapf(giro.y - mexeu.x * MOUSE, -PI, PI)
-	giro.x = clampf(giro.x - mexeu.y * MOUSE, -1.1, 0.35)
+	mexeu *= lerpf(MOUSE, MOUSE * 0.6, combate.mira) # mais fino na mira
+	giro.y = wrapf(giro.y - mexeu.x, -PI, PI)
+	giro.x = clampf(giro.x - mexeu.y, -1.1, 0.35)
 
 
 func aberta(c: Vector2i) -> bool:
@@ -757,7 +873,8 @@ func _physics_process(delta: float) -> void:
 		route.clear()
 	tecla = tecla.rotated(-(ISO.y if em_iso else giro.y)) # W é para onde a câmera olha
 	loco.fator = GameState.get_player_movement_speed(Jogo.PLAYER_SPEED) / Jogo.PLAYER_SPEED
-	loco.passo(delta, tecla, Input.is_physical_key_pressed(KEY_SHIFT), route)
+	combate.passo(delta, tecla)
+	loco.passo(delta, tecla, Input.is_physical_key_pressed(KEY_SHIFT), route, combate.rumo())
 	jogo.andou(hero.position)
 	var real := hero.get_real_velocity()
 	travado = travado + 1 if not route.is_empty() and Vector2(real.x, real.z).length() < 0.3 else 0
@@ -811,18 +928,12 @@ func testar() -> void:
 	if not route.is_empty():
 		falhas += 1
 		printerr("FALHA clique no céu ", route)
-	# a câmera gira sem virar de ponta-cabeça e encurta atrás de obstáculo
+	# a câmera gira sem virar de ponta-cabeça
 	giro = Vector3.ZERO
 	gira_camera(Vector2(100, 90000))
 	if not is_equal_approx(giro.x, -1.1) or not is_equal_approx(giro.y, -100 * MOUSE):
 		falhas += 1
 		printerr("FALHA giro da câmera ", giro)
-	enquadra(mundo(ENTRADA) + OMBRO, PI, -0.1)
-	for i in 3:
-		await get_tree().physics_frame
-	if pivo.get_hit_length() > 1.2:
-		falhas += 1
-		printerr("FALHA câmera dentro da pedra ", pivo.get_hit_length())
 	# toda célula aberta tem caminho a partir do início
 	var livres := 0
 	for y in range(grade.region.position.y, grade.region.end.y):
