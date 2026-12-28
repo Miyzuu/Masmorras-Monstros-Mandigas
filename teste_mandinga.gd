@@ -132,7 +132,12 @@ func _initialize() -> void:
 	poeira.toca(m.POEIRA, m.lugar_capanga())
 	await quadros(30)
 	var sombras := poeira.find_children("*", "MultiMeshInstance3D", true, false).filter(func(n: Node) -> bool: return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	confere("a sombra da nuvem anda com ela", not sombras.is_empty() and sombras.all(func(n: Node) -> bool: return n.material_override.get_shader_parameter("t") > 0.2), sombras.size())
+	confere("a sombra da nuvem anda com ela", not sombras.is_empty() and sombras.all(func(n: Node3D) -> bool:
+		var nuvem: MultiMeshInstance3D = n.get_parent()
+		var igual: bool = n.global_transform.is_equal_approx(nuvem.global_transform) and n.multimesh == nuvem.multimesh
+		for nome: String in ["t", "semente", "vida", "giro", "alto"]: # o que decide onde cada pedaço está
+			igual = igual and n.material_override.get_shader_parameter(nome) == nuvem.material_override.get_shader_parameter(nome)
+		return igual and n.material_override.get_shader_parameter("t") > 0.2), sombras.size())
 	await quadros(240)
 	confere("magias somem", m.get_child_count() == antes_dos_feiticos, [m.get_child_count(), antes_dos_feiticos])
 	# isométrica: a magia vai para o cursor
