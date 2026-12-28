@@ -91,6 +91,7 @@ struct Corpo {
 	float contato = 0; // s até o chão agir de novo
 	float entrega = 0; // s até entregar o dano contínuo: de 1 em 1, armadura e grau arredondariam errado
 	float solto = 0, atento = 0; // s em que não pode ser travado nem cegado de novo
+	bool curta = false; // a última trava foi de um elemento só: a fusão ainda pode dar a dela
 };
 
 static const int CORPOS = 8;
@@ -195,7 +196,10 @@ static int atinge(int corpo, int id, float forca) {
 	if (renova) return novo; // o golpe da fusão é só quando ela nasce
 	c.entrega = 0;
 	c.dano += r.golpe * std::min(std::max(forca, 0.f), 4.f);
-	if (c.trava <= 0 && c.solto <= 0) c.trava = r.trava;
+	if (r.trava > 0 && ((c.trava <= 0 && c.solto <= 0) || (novo > TERRA && c.curta))) {
+		c.trava = std::max(c.trava, r.trava);
+		c.curta = novo <= TERRA;
+	}
 	if (c.cega <= 0 && c.atento <= 0) c.cega = r.cega;
 	c.empurra += r.empurra;
 	return novo;

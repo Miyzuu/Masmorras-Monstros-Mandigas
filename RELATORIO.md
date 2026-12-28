@@ -77,7 +77,7 @@ Pedido do Caio: mandinga na arma e magia lançada; fogo, água, raio, veneno, ve
 | Veneno + terra | Praga | 4 por segundo, 10 s |
 | Vento + terra | Poeira | cega 4 s |
 
-- **Limites:** depois de travado ou cegado, ele fica 3 s livre de nova trava ou cegueira; repetir o elemento renova a fusão, mas não repete o golpe dela.
+- **Limites:** depois de travado ou cegado, ele fica 3 s livre de nova trava ou cegueira. A exceção é a fusão logo depois de um raio, que trava o tempo dela; repetir o elemento renova a fusão, mas não repete o golpe dela.
 - **Cenário:** capim e arbusto seco pegam fogo, que avança poucas células, deixa cinza e rebrota em cerca de 90 s. Cacto não queima. A poça apaga o fogo com névoa e conduz o raio inteira. Fogo, lava, veneno e as fusões no chão ferem também o Lampião, e a defesa não segura.
 - **Jogo (`mandinga.gd`, `magia.gd`):** a magia sai da mão esquerda; na câmera isométrica vai para o cursor.
 - **Visual:** `elementos.gdshader` (chão), `chama.gdshader` (chamas e nuvens que ficam) e as magias em volume (seção acima).
