@@ -60,6 +60,30 @@ func _initialize() -> void:
 	confere("entrada inválida", Elementos.funde(FOGO, 99) == FOGO and Elementos.funde(-5, FOGO) == FOGO and Elementos.regra(99).is_empty() and Elementos.atinge(99, FOGO, 1.0) == NADA and Elementos.lanca(FOGO, PackedFloat32Array([NAN, 1, 1])) == NADA and Elementos.lanca(FOGO, PackedFloat32Array([1])) == NADA)
 	confere("campo inválido", Elementos.inicia(3, 3, PackedFloat32Array([1])) == 0)
 
+	# o raio que veio antes não gasta a trava da fusão; e nem assim dá para prender sem fim
+	for par: Array in [[RAIO, AGUA, 0.8], [RAIO, VENENO, 1.5], [RAIO, FOGO, 0.4], [RAIO, VENTO, 0.5], [AGUA, RAIO, 0.8], [VENENO, RAIO, 1.5]]:
+		Elementos.limpa(0)
+		Elementos.atinge(0, par[0], 1.0)
+		anda(0.8, PackedFloat32Array([-5, -5]))
+		Elementos.atinge(0, par[1], 1.0)
+		confere("a fusão trava o tempo dela", absf(anda_e_mede_trava(5.0) - par[2]) < 0.05, par)
+	Elementos.limpa(0)
+	var total := 0.0
+	for k in 10: # 16 s de raio e veneno, um atrás do outro
+		Elementos.atinge(0, RAIO if k % 2 == 0 else VENENO, 1.0)
+		total += anda_e_mede_trava(1.6)
+	confere("não prende sem fim", total < 7.0, total)
+
+	# raio na célula que já é tempestade ainda corre para a água encostada nela
+	campo(0.0)
+	var ponto := PackedFloat32Array([10.5, 10.5, 0.0])
+	Elementos.lanca(AGUA, ponto)
+	Elementos.lanca(RAIO, ponto)
+	confere("a célula já é tempestade", estado(10, 10) == TEMPESTADE, estado(10, 10))
+	Elementos.lanca(AGUA, PackedFloat32Array([11.5, 10.5, 0.0]))
+	Elementos.lanca(RAIO, ponto)
+	confere("tempestade conduz para a água ao lado", quantos(TEMPESTADE) == 2 and quantos(AGUA) == 0, [quantos(TEMPESTADE), quantos(AGUA)])
+
 	# corpo: dano por segundo exato, lentidão, trava e fim
 	campo(0.0)
 	var longe := PackedFloat32Array([-5, -5])
@@ -180,3 +204,12 @@ func _initialize() -> void:
 	confere("custo por quadro abaixo de 0,1 ms", us < 100.0, us)
 	print("TESTE elementos falhas=", falhas, " custo=%.1f us" % us)
 	quit(falhas)
+
+
+## Anda s segundos de jogo e diz em quantos deles o corpo ficou travado.
+func anda_e_mede_trava(s: float) -> float:
+	var soma := 0.0
+	for k in roundi(s * 60.0):
+		if Elementos.passo(1.0 / 60.0, PackedFloat32Array([-5, -5]))[2] > 0.0:
+			soma += 1.0 / 60.0
+	return soma

@@ -125,7 +125,19 @@ func _initialize() -> void:
 	for q: String in ["ultra", "alta"]:
 		saves.apply_settings_snapshot({"quality": q}, false)
 		await quadros(2)
-		confere("material na troca para " + q, no_ar.find_children("*", "MultiMeshInstance3D", true, false).all(func(n: Node) -> bool: return n.material_override is ShaderMaterial), q)
+		var pedacos := no_ar.find_children("*", "MultiMeshInstance3D", true, false)
+		confere("material na troca para " + q, not pedacos.is_empty() and pedacos.all(func(n: Node) -> bool: return n.material_override is ShaderMaterial), pedacos.size())
+	var poeira: Node3D = m.Feitico.new(mapa)
+	m.add_child(poeira)
+	poeira.toca(m.POEIRA, m.lugar_capanga())
+	await quadros(30)
+	var sombras := poeira.find_children("*", "MultiMeshInstance3D", true, false).filter(func(n: Node) -> bool: return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	confere("a sombra da nuvem anda com ela", not sombras.is_empty() and sombras.all(func(n: Node3D) -> bool:
+		var nuvem: MultiMeshInstance3D = n.get_parent()
+		var igual: bool = n.global_transform.is_equal_approx(nuvem.global_transform) and n.multimesh == nuvem.multimesh
+		for nome: String in ["t", "semente", "vida", "giro", "alto"]: # o que decide onde cada pedaço está
+			igual = igual and n.material_override.get_shader_parameter(nome) == nuvem.material_override.get_shader_parameter(nome)
+		return igual and n.material_override.get_shader_parameter("t") > 0.2), sombras.size())
 	await quadros(240)
 	confere("magias somem", m.get_child_count() == antes_dos_feiticos, [m.get_child_count(), antes_dos_feiticos])
 	# isométrica: a magia vai para o cursor
